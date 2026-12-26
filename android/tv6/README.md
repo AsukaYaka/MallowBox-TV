@@ -1,24 +1,41 @@
-# Bettbox TV 6
+# MallowBox TV 安装与排错
 
-`android6-tv` 分支提供 Android 6.0 / 6.0.1（API 23）的 32 位 ARM 电视兼容版。按系统支持的 ABI 选包。即使处理器是 ARMv8，只要系统支持 `armeabi-v7a`，就可以使用这个版本。
+[返回首页](../../README.md) · [正式版下载](https://github.com/AsukaYaka/MallowBox-TV/releases/latest) · [构建记录](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml)
 
-## 安装
+## 选包与安装
 
-登录 GitHub，在 [Bettbox Android 6 TV](https://github.com/AsukaYaka/Bettbox/actions/workflows/android6-tv.yml) 选择一次成功的构建。在页面底部的 Artifacts 下载 **Bettbox-Android6-TV-armeabi-v7a.apk**，传到电视安装。跳过中间文件 `tv6-signing-input`。
+目标系统为 Android 6.0 / 6.0.1（API 23），支持 32 位 ARM 的 `armeabi-v7a`。ARMv8-A 芯片运行 32 位 Android 时也使用这个包。已连接 ADB 的用户可用 `adb shell getprop ro.product.cpu.abilist` 查看系统 ABI。
 
-桌面名称为 **Bettbox TV 6**，包名为 `com.appshub.bettbox.tv6`。这个分支独立签名，关闭了上游应用更新检查。升级时使用同一签名的 TV 6 APK 覆盖安装，保留已有配置。
+从正式版页面下载 **MallowBox-TV-armeabi-v7a.apk**。用文件管理器在电视上打开，若受系统限制，请在电视安全设置里核对安装权限。安装完成后可恢复原来的安全设置。
 
-## 从手机导入订阅
+| 电视上的应用 | 应用包名 | 迁移方式 |
+| --- | --- | --- |
+| Bettbox | `com.appshub.bettbox` | 保留或卸载均可，新应用中重新导入订阅 |
+| 早期 Bettbox TV 6 | `com.appshub.bettbox.tv6` | 可并存，数据独立 |
+| MallowBox TV | `io.github.asukayaka.mallowbox.tv` | 使用同一证书签名、版本号更高的 MallowBox TV 正式版覆盖升级 |
 
-1. 电视打开 Bettbox TV 6，阅读首次使用声明。进入 **配置 → 添加配置 → 二维码**。
-2. 手机与电视接入同一个可信局域网。用手机扫电视上的二维码，或在浏览器输入电视显示的完整地址和端口。电视用网线、手机用 Wi-Fi 也可以，前提是两台设备能互相访问。
-3. 在手机网页选 **订阅链接**，粘贴 Clash / Mihomo 兼容的订阅地址，点 **推送至电视**。手机提示推送成功后，等电视的 **配置** 页出现配置名称。订阅由电视下载和校验。
-4. 选中该配置，在 **代理** 里选择所需节点。回到 **首页**，选中 **已关闭** 开关并按遥控器确认键。首次启动时，阅读并决定是否允许 Android 的 VPN 连接请求。
+## 从手机或电脑推送
 
-二维码页开启临时 HTTP 服务。只在自己信任的网络中使用，操作后关闭该页面。也可以在电视选择 **配置 → 添加配置 → URL** 直接输入地址。请勿在 GitHub、公开日志或截图中分享私人订阅链接。
+- 电视打开 **配置 → 添加配置 → 二维码**。手机扫码，或电脑在浏览器地址栏输入电视显示的完整 HTTP 地址。每次重新打开都会生成新的 8 位数字路径。
+- 在 **订阅链接** 中粘贴完整 URL，包括服务商提供的查询参数。配置名称可以留空。推送成功表示电视已接收地址，最终结果以电视配置列表为准。需要定期刷新的配置请使用订阅链接。
+- 若只有 YAML 文件，可使用 **本地配置文件**。该方式只导入当前内容。网页请求上限为 8 MiB，包含 JSON 编码的开销。
+- 在电视上选中配置，进入 **代理** 选择节点。回到 **首页** 选中开关并确认。首次启用时需要系统 VPN 授权。请先停止旧版或其他 VPN 服务。
+- 二维码页面通过临时 HTTP 服务接收配置，仅在可信局域网中使用。关闭页面后服务停止。也可以直接在电视选择 **配置 → 添加配置 → URL**。
 
-## 云端构建与复测
+## 常见问题
 
-应用修改推送到 `android6-tv` 后，GitHub Actions 构建 ARMv7 APK 并检查最低系统版本、电视入口和原生库。签名单独在一个任务里完成，使用仓库的 `TV6_KEYSTORE` 与 `TV6_STORE_PASSWORD`，并校验 Android 6 需要的 v1 签名。
+| 现象 | 检查方法 |
+| --- | --- |
+| 扫码打不开 | 手机与电视需要能相互访问。电视用网线、手机用 Wi-Fi 也可以。检查访客网络、设备隔离和末尾的 8 位数字，尝试在浏览器中输入完整地址。 |
+| 网页显示成功但没有节点 | 检查电视是否可访问该订阅，日期时间是否正确，链接是否完整有效，内容是否为 Clash / Mihomo 支持的配置。可先用本地 YAML 验证配置。 |
+| 点击开关后没有 VPN 授权 | 先关闭其他 VPN，检查系统是否保留了 Android VPN 授权组件。部分厂商固件会移除或限制它。 |
+| 无法检查更新 | 核对时间和网络，稍后在 **更多 → 检查更新** 重试。也可从正式版页面下载 APK 并查看 `sha256sums.txt`。签名或校验不匹配时请停止安装。 |
 
-仅修改测试脚本时，可在 [Test a signed Android 6 TV APK](https://github.com/AsukaYaka/Bettbox/actions/workflows/tv6-test.yml) 输入已有构建的运行编号，选择 `tv` 复测。模拟器使用临时订阅和直连规则，测试不需要私人订阅。
+**更多 → 应用程序 → 自动更新** 提供自动检查和自动下载开关。更新清单按 `versionCode` 判断新旧。发现新版时，首页会显示更新标记。安装前会提示停止运行中的服务，安装需要系统确认。
+
+## 维护与发布
+
+1. 只在 `android6-tv` 分支维护电视版。发布新版本时递增 `pubspec.yaml` 中的版本名与构建号，例如从 `1.0.0+1` 变为 `1.0.1+2`。
+2. 推送应用修改后，[构建工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml) 在 GitHub Actions 上运行更新单元测试、构建、验证 ABI 与版本、签名，并在 Android TV API 23 ARMv7 模拟器上测试。文档修改不会触发构建。签名使用 [MallowBox TV 独立证书](../../SIGNING-POLICY.md)。
+3. 在 [发布工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-publish.yml) 输入通过测试的构建运行 ID。工作流检查来源、证书指纹和签名清单，将测试过的 APK、`tv-update.json` 和 `sha256sums.txt` 一起发布到对应提交的 `tv-v版本号` 标签。
+4. [复测工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-test.yml) 使用已有签名包。选择 `tv` 和 `subscription` 可重测含示例 Token 的订阅导入与 VPN。正式版上线后选择 `tv` 和 `update` 可通过电视界面验证线上更新清单。两种测试都无需私人订阅。
