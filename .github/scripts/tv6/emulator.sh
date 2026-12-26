@@ -30,15 +30,29 @@ adb start-server
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 export ANDROID_SERIAL=emulator-5554
+boot=0
+ready_pid=
 for i in {1..225}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -n 130 "$work/emulator.log"; exit 1; fi
-  boot=$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '[:space:]' || true)
-  if [[ "$boot" == 1 ]]; then break; fi
-  if (( i % 5 == 0 )) && timeout 10 adb shell pm path android 2>/dev/null | grep -q '^package:'; then
-    if timeout 10 adb shell dumpsys window windows | grep -E 'mCurrentFocus=Window'; then
-      echo "Android window and package services are ready"
+  # API 23 can show a window before MountService is ready, or restart
+  # system_server during first boot. Require two samples from the same process.
+  if (( i % 3 == 0 )); then
+    current_pid=$(timeout 8 adb shell ps 2>/dev/null | tr -d '\r' | awk '$NF == "system_server" {print $2}' || true)
+    if [[ -n "$current_pid" ]] &&
+       timeout 10 adb shell service check mount | grep -q 'mount: found' &&
+       timeout 10 adb shell pm path android | grep -q '^package:' &&
+       timeout 10 adb shell dumpsys window windows | grep -E 'mCurrentFocus=Window' &&
+       timeout 12 adb shell settings get global device_provisioned | tr -d '\r' | grep -Eq '^(0|1|null)$'; then
+      if [[ "$current_pid" != "$ready_pid" ]]; then
+        ready_pid="$current_pid"
+        sleep 12
+        continue
+      fi
+      echo "Android package, storage, settings and window services ready (PID $ready_pid)"
       boot=1
       break
+    else
+      ready_pid=
     fi
   fi
   if (( i % 10 == 0 )); then
@@ -53,6 +67,7 @@ timeout 15 adb logcat -d > tv6-results/boot-logcat.txt || true
 timeout 12 adb shell dumpsys window windows | grep -E 'mFocusedApp|mCurrentFocus' || true
 if [ "$boot" != 1 ]; then tail -n 80 "$work/emulator.log"; exit 1; fi
 adb shell getprop ro.build.version.release
+adb shell date -u
 adb shell getprop ro.build.version.sdk | grep -w 23
 adb shell getprop ro.product.cpu.abilist | grep -w armeabi-v7a
 if [[ "$image" = *android-tv* ]]; then
