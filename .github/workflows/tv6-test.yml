@@ -9,7 +9,7 @@ on:
       emulator:
         description: Android 6 test image
         type: choice
-        options: [tv, phone, classic]
+        options: [tv, phone]
         default: tv
 
 permissions:
