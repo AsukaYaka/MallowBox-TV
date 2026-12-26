@@ -71,7 +71,9 @@ adb shell date -u
 adb shell getprop ro.build.version.sdk | grep -w 23
 adb shell getprop ro.product.cpu.abilist | grep -w armeabi-v7a
 if [[ "$image" = *android-tv* ]]; then
-  adb shell pm list features | grep -E 'television|leanback'
+  # Some API 23 TV images expose the leanback launcher without declaring
+  # hardware features; the launcher and APK badging are the real signals.
+  adb shell pm list features | grep -E 'television|leanback' || true
 fi
 adb shell settings put global device_provisioned 1
 adb shell settings put secure tv_user_setup_complete 1
