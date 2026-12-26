@@ -4,24 +4,29 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-23;android-tv;armeabi-v7a'
 work="${RUNNER_TEMP:-/tmp}/tv6"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_AVD_HOME="$work/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 sudo apt-get update -q -o Acquire::Retries=3 > "$work/apt.log"
 sudo apt-get install -y -q --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libnss3 libxcomposite1 libasound2t64 >> "$work/apt.log"
-sdkmanager --install "$image" 'platform-tools' 'emulator' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
+sdkmanager --install "$image" 'platform-tools' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
 avdmanager create avd -f -n tv6 -k "$image" -p "$work/tv6.avd" -d tv_720p <<< no
 # avdmanager and emulator can use different XDG defaults on Linux.
 printf 'avd.ini.encoding=UTF-8\npath=%s/tv6.avd\ntarget=android-23\n' "$work" > "$ANDROID_AVD_HOME/tv6.ini"
 grep -E '^(abi.type|image.sysdir|hw.cpu|hw.lcd)' "$work/tv6.avd/config.ini"
+# New SDK emulator launchers dropped 32-bit ARM system images.
+curl -fLsS --retry 4 https://dl.google.com/android/repository/emulator-linux-5395263.zip -o "$work/emu.zip"
+echo "cb3937ff7dbe7c9db48932d0ad6628c766a3b77a810839a902dea423d2b9c614  $work/emu.zip" | sha256sum -c -
+unzip -q "$work/emu.zip" -d "$work"
 adb start-server
-emulator -avd tv6 -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
-  -accel off -gpu swiftshader_indirect -memory 1536 -partition-size 1536 -no-metrics \
+"$work/emulator/emulator" -avd tv6 -engine "${TV6_ENGINE:-classic}" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
+  -gpu swiftshader_indirect -memory 1024 -partition-size 1536 -verbose \
   > "$work/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 export ANDROID_SERIAL=emulator-5554
 for i in {1..150}; do
-  if ! kill -0 "$pid" 2>/dev/null; then cat "$work/emulator.log"; exit 1; fi
+  if ! kill -0 "$pid" 2>/dev/null; then tail -n 130 "$work/emulator.log"; exit 1; fi
   boot=$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
   if [ "$boot" = 1 ]; then break; fi
   if (( i % 10 == 0 )); then
