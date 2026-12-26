@@ -5,9 +5,10 @@ export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/c
 image='system-images;android-23;android-tv;armeabi-v7a'
 work="${RUNNER_TEMP:-/tmp}/tv6"
 mkdir -p "$work"
+sudo apt-get update -q -o Acquire::Retries=3 > "$work/apt.log"
+sudo apt-get install -y -q --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libnss3 libxcomposite1 libasound2t64 >> "$work/apt.log"
 sdkmanager --install "$image" 'platform-tools' 'emulator' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
 avdmanager create avd -f -n tv6 -k "$image" -d tv_720p <<< no
-emulator -version
 adb start-server
 emulator -avd tv6 -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
   -accel off -gpu swiftshader_indirect -memory 1536 -partition-size 1536 -no-metrics \
