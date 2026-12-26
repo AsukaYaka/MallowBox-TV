@@ -1,7 +1,7 @@
 name: bett_box
-description: A multi-platform proxy client based on Mihomo, simple and easy to use, open-source and ad-free.
+description: MallowBox TV for Android 6 ARMv7 televisions, based on Bettbox and Mihomo.
 publish_to: 'none'
-version: 1.20.7+2026122401
+version: 1.0.0+1
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
@@ -95,6 +95,7 @@ flutter:
     - assets/data/
     - assets/fonts/
     - assets/images/
+    - android/tv6/res/drawable-xxhdpi/mallow_icon.png
     - assets/images/avatars/
     - assets/scripts/
     - assets/svg/

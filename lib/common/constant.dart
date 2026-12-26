@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:bett_box/common/common.dart';
+import 'package:bett_box/common/tv_update.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/models/models.dart';
 import 'package:bett_box/state.dart';
@@ -50,7 +51,7 @@ const lastManagedScriptVersionKey = 'last_managed_script_version';
 const scriptCacheVersion = 4;
 const restartAutoStartKey = 'restart_auto_start';
 const double dialogCommonWidth = 300;
-const repository = 'appshubcc/Bettbox';
+const repository = AppIdentity.isTv6 ? TvRelease.repository : 'appshubcc/Bettbox';
 const ipInfoToken = String.fromEnvironment('IPINFO_TOKEN', defaultValue: '');
 const defaultExternalControllerPort = 9090;
 const maxMobileWidth = 600;

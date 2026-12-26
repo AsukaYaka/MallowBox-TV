@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:path/path.dart' hide windows;
 
+import 'tv_update.dart';
+
 class AppUpdater {
   static const _assetSuffix = String.fromEnvironment('APP_ASSET_SUFFIX');
   static const _checksumsName = 'sha256sums.txt';
@@ -57,12 +59,30 @@ open "\$3"
           },
         );
 
-  bool get isSupported => _assetSuffix.isNotEmpty && !appPath.isPortable;
+  bool get isSupported =>
+      AppIdentity.isTv6 || (_assetSuffix.isNotEmpty && !appPath.isPortable);
+
+  final _tvReleases = <String, TvRelease>{};
+
+  Future<String?> checkTvUpdate() async {
+    final release = await TvRelease.check(
+      _dio,
+      int.parse(globalState.packageInfo.buildNumber),
+      app.verifyTvRelease,
+    );
+    if (release == null) return null;
+    _tvReleases[release.tag] = release;
+    return release.tag;
+  }
 
   String releaseTagUrl(String tagName) =>
       'https://github.com/$repository/releases/tag/$tagName';
 
   String assetName(String tagName) {
+    if (AppIdentity.isTv6) {
+      final version = tagName.replaceFirst(RegExp(r'^tv-v'), '');
+      return 'MallowBox-TV-$version-armeabi-v7a.apk';
+    }
     final version = tagName.startsWith('v') ? tagName.substring(1) : tagName;
     return 'Bettbox-$version-$_assetSuffix';
   }
@@ -78,6 +98,10 @@ open "\$3"
   Future<File?> findDownloaded(String tagName) async {
     final dir = await _dir;
     final file = File(join(dir.path, assetName(tagName)));
+    if (AppIdentity.isTv6) {
+      final release = _tvReleases[tagName];
+      return release != null && await release.matches(file) ? file : null;
+    }
     return file.existsSync() ? file : null;
   }
 
@@ -117,6 +141,11 @@ open "\$3"
     await dir.create(recursive: true);
     await clear(keep: name);
     final target = File(join(dir.path, name));
+    if (AppIdentity.isTv6) {
+      final release = _tvReleases[tagName];
+      if (release == null) throw StateError('TV update not verified');
+      return release.download(_dio, target, cancelToken, onProgress);
+    }
     if (target.existsSync()) return target;
 
     final expected = await _fetchChecksum(tagName, name);
@@ -219,6 +248,13 @@ open "\$3"
   }
 
   Future<bool> install(String tagName, File file) async {
+    if (AppIdentity.isTv6) {
+      final release = _tvReleases[tagName];
+      if (release == null || !await release.matches(file)) {
+        if (await file.exists()) await file.delete();
+        return false;
+      }
+    }
     if (system.isAndroid) return app.installApk(file.path);
     if (system.isWindows) {
       final started =

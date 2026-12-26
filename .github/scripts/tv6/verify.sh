@@ -2,7 +2,9 @@
 set -euo pipefail
 apk=$1
 "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-grep "^package: name='com.appshub.bettbox.tv6'" "$RUNNER_TEMP/badging"
+version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+grep -F "package: name='io.github.asukayaka.mallowbox.tv' versionCode='${version#*+}' versionName='${version%+*}'" "$RUNNER_TEMP/badging"
+grep -Fx "application-label:'MallowBox TV'" "$RUNNER_TEMP/badging"
 grep -Fx "sdkVersion:'23'" "$RUNNER_TEMP/badging"
 grep -Fx "native-code: 'armeabi-v7a'" "$RUNNER_TEMP/badging"
 grep '^leanback-launchable-activity:' "$RUNNER_TEMP/badging"

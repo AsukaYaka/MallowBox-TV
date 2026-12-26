@@ -11,6 +11,9 @@ class BettboxApplication : Application() {
     companion object {
         private lateinit var instance: BettboxApplication
         fun getAppContext(): Context = instance.applicationContext
+        val displayName: String by lazy {
+            instance.applicationInfo.loadLabel(instance.packageManager).toString()
+        }
     }
 
     lateinit var engineGroup: FlutterEngineGroup

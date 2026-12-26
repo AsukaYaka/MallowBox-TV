@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
 RESULTS = Path("tv6-results")
-PACKAGE = "com.appshub.bettbox.tv6"
+PACKAGE = "io.github.asukayaka.mallowbox.tv"
 PROFILE = b"""proxies:
   - {name: TV6Node, type: http, server: 127.0.0.1, port: 8080}
 proxy-groups:
@@ -25,7 +25,7 @@ class Subscription(BaseHTTPRequestHandler):
     downloaded = Event()
 
     def do_GET(self):
-        if self.path != "/subscription":
+        if self.path != "/subscription?token=tv6-fixture":
             self.send_error(404)
             return
         self.send_response(200)
@@ -83,19 +83,22 @@ def import_profile():
     tap(wait_for("dashboard", r"^Profiles\b"))
     tap(wait_for("profiles", r"\bAdd Profile\b"))
     tap(wait_for("add", r"^QR Code\b"))
-    qr = wait_for("qr", r"http://[0-9.]+:\d+")
+    qr = wait_for("qr", r"http://[0-9.]+:\d+/\d{8}")
     screenshot("qr")
-    port = re.search(r"http://[0-9.]+:(\d+)", qr.get("content-desc") or qr.get("text"))[1]
+    port, code = re.search(
+        r"http://[0-9.]+:(\d+)/(\d{8})", qr.get("content-desc") or qr.get("text")
+    ).groups()
     # Simulate the phone using the same LAN import page and JSON form as the QR code.
     forward = adb("forward", "tcp:0", f"tcp:{port}").decode().strip()
-    page = f"http://127.0.0.1:{forward}"
+    page = f"http://127.0.0.1:{forward}/{code}"
     with urlopen(page, timeout=20) as response:
-        if b"/api/upload" not in response.read():
+        html = response.read()
+        if b"/api/upload" not in html or b"MallowBox TV" not in html:
             raise RuntimeError("TV import page unavailable")
     with ThreadingHTTPServer(("127.0.0.1", 0), Subscription) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         # 10.0.2.2 is the emulator's alias for the runner's loopback address.
-        data = json.dumps({"url": f"http://10.0.2.2:{server.server_port}/subscription"}).encode()
+        data = json.dumps({"url": f"http://10.0.2.2:{server.server_port}/subscription?token=tv6-fixture"}).encode()
         req = Request(page + "/api/upload", data, {"Content-Type": "application/json"})
         with urlopen(req, timeout=20) as response:
             if json.load(response).get("success") is not True:

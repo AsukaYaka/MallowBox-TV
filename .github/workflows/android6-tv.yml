@@ -1,4 +1,4 @@
-name: Bettbox Android 6 TV
+name: MallowBox TV · Android 6
 on:
   workflow_dispatch:
   push:
@@ -8,13 +8,14 @@ on:
       - '.github/scripts/tv6/smoke.sh'
       - '.github/scripts/tv6/subscription.py'
       - '.github/workflows/tv6-test.yml'
+      - '.github/workflows/tv6-publish.yml'
       - '**.md'
 
 permissions:
   contents: read
 
 env:
-  APK: Bettbox-Android6-TV-armeabi-v7a.apk
+  APK: MallowBox-TV-armeabi-v7a.apk
   BUILD_TOOLS: 36.0.0
 
 jobs:
@@ -58,7 +59,9 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           dart run build_runner build
-      - name: Build Bettbox Lite and its bundled rules
+      - name: Test mirror fallback, version checks and APK integrity
+        run: flutter test --no-pub --dart-define=BETTBOX_TV6=true test/common/tv_update_test.dart
+      - name: Build the Lite core and bundled rules
         run: |
           dart setup.dart android --arch arm --out core-only
           test -s libclash/android/armeabi-v7a/libmeta.so
@@ -86,24 +89,55 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: tv6-signing-input
-      - name: Sign and verify JAR and APK signatures
+      - name: Sign APK and update metadata in an isolated job
         env:
-          STORE: ${{ secrets.TV6_KEYSTORE }}
-          STORE_PASSWORD: ${{ secrets.TV6_STORE_PASSWORD }}
+          STORE: ${{ secrets.MALLOWBOX_TV_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.MALLOWBOX_TV_STORE_PASSWORD }}
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
           key="$RUNNER_TEMP/tv6.p12"
           umask 077
           trap 'rm -f "$key"' EXIT
-          test -n "$STORE" && test -n "$STORE_PASSWORD" || { echo "Configure TV6_KEYSTORE and TV6_STORE_PASSWORD"; exit 1; }
+          test -n "$STORE" && test -n "$STORE_PASSWORD" || { echo "Configure MALLOWBOX_TV_KEYSTORE and MALLOWBOX_TV_STORE_PASSWORD"; exit 1; }
           printf '%s' "$STORE" | base64 --decode > "$key"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias tv6 --ks-pass env:STORE_PASSWORD \
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias mallowbox-tv --ks-pass env:STORE_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --out "$APK" tv6-input.apk
           "$tools/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee verify.log
           grep -q 'Verified using v1 scheme .*: true' verify.log
           "$tools/zipalign" -c 4 "$APK"
-          sha256sum "$APK" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'Verified using v2 scheme .*: true' verify.log
+          sha256sum "$APK" | tee sha256sums.txt >> "$GITHUB_STEP_SUMMARY"
+          "$tools/aapt" dump badging "$APK" > badging.txt
+          python3 - <<'PYTHON'
+          import json, os, pathlib, re
+          apk = pathlib.Path(os.environ["APK"])
+          package, build, version = re.match(
+              r"package: name='([^']+)' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+)'",
+              pathlib.Path("badging.txt").read_text(),
+          ).groups()
+          assert package == "io.github.asukayaka.mallowbox.tv"
+          payload = dict(repository=os.environ["GITHUB_REPOSITORY"], package=package,
+                         version=version, build=int(build), apk=apk.name, size=apk.stat().st_size,
+                         sha256=pathlib.Path("sha256sums.txt").read_text().split()[0])
+          pathlib.Path("payload.json").write_text(json.dumps(payload, separators=(",", ":")))
+          PYTHON
+          openssl pkcs12 -in "$key" -passin env:STORE_PASSWORD -nodes -nocerts |
+            openssl dgst -sha256 -sign /dev/stdin -out signature.bin payload.json
+          openssl pkcs12 -in "$key" -passin env:STORE_PASSWORD -nokeys -clcerts |
+            openssl x509 -pubkey -noout > pub.pem
+          openssl dgst -sha256 -verify pub.pem -signature signature.bin payload.json
+          jq -n --rawfile payload payload.json --arg signature "$(base64 -w0 signature.bin)" \
+            '{payload: $payload, signature: $signature}' > tv-update.json
+          sha256sum tv-update.json >> sha256sums.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tv6-metadata
+          path: |
+            tv-update.json
+            sha256sums.txt
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ env.APK }}

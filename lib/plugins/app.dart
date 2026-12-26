@@ -188,6 +188,13 @@ class App {
     return await methodChannel.invokeMethod<String>('consumeHomeWidgetAction');
   }
 
+  Future<bool> verifyTvRelease(String payload, String signature) async {
+    return await methodChannel.invokeMethod<bool>('verifyTvRelease', {
+      'payload': payload,
+      'signature': signature,
+    }) ?? false;
+  }
+
   Future<bool> installApk(String path) async {
     return await methodChannel.invokeMethod<bool>('installApk', path) ?? false;
   }

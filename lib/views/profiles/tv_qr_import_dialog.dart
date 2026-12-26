@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/models/models.dart';
@@ -22,10 +23,11 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
   bool _isLoading = true;
   bool _isSuccess = false;
   String? _successName;
+  final _pairingCode = Random.secure().nextInt(100000000).toString().padLeft(8, '0');
 
   String get _lanUrl {
     if (_ip == null || _ip!.isEmpty || _port == null) return '';
-    return 'http://$_ip:$_port';
+    return 'http://$_ip:$_port/$_pairingCode';
   }
 
   @override
@@ -74,32 +76,21 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
   }
 
   void _handleHttpRequest(HttpRequest request) async {
-    request.response.headers.add('Access-Control-Allow-Origin', '*');
-    request.response.headers.add(
-      'Access-Control-Allow-Methods',
-      'GET, POST, OPTIONS',
-    );
-    request.response.headers.add(
-      'Access-Control-Allow-Headers',
-      'Content-Type',
-    );
-
-    if (request.method == 'OPTIONS') {
-      request.response.statusCode = HttpStatus.ok;
+    final path = request.uri.path;
+    request.response.headers.set('Referrer-Policy', 'no-referrer');
+    request.response.headers.set('X-Frame-Options', 'DENY');
+    request.response.headers.set('Cache-Control', 'no-store');
+    if (_isSuccess || !mounted) {
+      request.response.statusCode = HttpStatus.gone;
       await request.response.close();
       return;
     }
 
-    final path = request.uri.path;
-    if (request.method == 'GET' && (path == '/' || path.isEmpty)) {
+    if (request.method == 'GET' && path == '/$_pairingCode') {
       request.response.headers.contentType = ContentType(
         'text',
         'html',
         charset: 'utf-8',
-      );
-      request.response.headers.add(
-        'Cache-Control',
-        'no-cache, no-store, must-revalidate',
       );
       request.response.headers.add('Pragma', 'no-cache');
       request.response.headers.add('Expires', '0');
@@ -114,9 +105,23 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
       return;
     }
 
-    if (request.method == 'POST' && path == '/api/upload') {
+    if (request.method == 'POST' &&
+        path == '/$_pairingCode/api/upload' &&
+        request.headers.contentType?.mimeType == 'application/json') {
       try {
-        final body = await utf8.decodeStream(request);
+        var received = 0;
+        final body = await utf8.decodeStream(request.map((chunk) {
+          received += chunk.length;
+          if (received > 8 * 1024 * 1024) {
+            throw const FormatException('Upload too large');
+          }
+          return chunk;
+        }));
+        if (!mounted || _isSuccess) {
+          request.response.statusCode = HttpStatus.gone;
+          await request.response.close();
+          return;
+        }
         final data = jsonDecode(body) as Map<String, dynamic>;
         final type = data['type'] as String?;
 
@@ -141,7 +146,8 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
         }
 
         final url = (data['url'] as String? ?? '').trim();
-        if (url.isEmpty || !url.isUrl) {
+        final uri = Uri.tryParse(url);
+        if (!url.isHttpUrl || uri == null || uri.host.isEmpty) {
           _respondJson(
             request,
             statusCode: 400,
@@ -151,14 +157,15 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
           return;
         }
 
+        final name = (data['name'] as String?)?.trim() ?? '';
         _respondJson(request, statusCode: 200, success: true, message: 'ok');
-        _onReceivedProfileUrl(url);
-      } catch (e) {
+        _onReceivedProfileUrl(url, name.isEmpty ? null : name);
+      } catch (_) {
         _respondJson(
           request,
-          statusCode: 500,
+          statusCode: 400,
           success: false,
-          message: e.toString(),
+          message: 'Invalid profile upload (maximum 8 MiB)',
         );
       }
       return;
@@ -182,17 +189,17 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
     await request.response.close();
   }
 
-  void _onReceivedProfileUrl(String url) {
+  void _onReceivedProfileUrl(String url, String? name) {
     if (!mounted) return;
     setState(() {
       _isSuccess = true;
-      _successName = url;
+      _successName = name;
     });
 
     Future.delayed(const Duration(milliseconds: 1200), () {
       if (mounted) {
         Navigator.of(context).pop();
-        globalState.appController.addProfileFormURL(url);
+        globalState.appController.addProfileFormURL(url, label: name);
       }
     });
   }
@@ -493,7 +500,7 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Bettbox</title>
+<title>$appName</title>
 <style>
 :root {
   --bg-gradient: radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
@@ -846,7 +853,7 @@ textarea {
     <button type="button" class="lang-btn" id="lang-btn" onclick="toggleLang()">English</button>
   </div>
   <div class="header">
-    <h1>📺 Bettbox</h1>
+    <h1>📺 $appName</h1>
     <p id="t-subtitle">推送配置至 Android TV 电视端</p>
   </div>
   <div class="tabs">
@@ -856,7 +863,7 @@ textarea {
   <div id="tab-url" class="tab-content active">
     <div class="form-group">
       <label id="t-label-url">订阅链接 (URL)</label>
-      <textarea id="url-input" placeholder="在此粘贴 Clash Meta 订阅链接 (https://...)"></textarea>
+      <textarea id="url-input" autocomplete="off" spellcheck="false" placeholder="在此粘贴完整订阅链接（含 token 参数）"></textarea>
     </div>
     <div class="form-group">
       <label id="t-label-name">配置名称（可选）</label>
@@ -880,12 +887,12 @@ textarea {
 <script>
 const I18N = {
   zh: {
-    title: 'Bettbox 配置推送',
+    title: '$appName 配置推送',
     subtitle: '推送配置至 Android TV 电视端',
     tabUrl: '订阅链接',
     tabFile: '本地配置文件',
     labelUrl: '订阅链接 (URL)',
-    placeholderUrl: '在此粘贴 Clash Meta 订阅链接 (https://...)',
+    placeholderUrl: '在此粘贴完整订阅链接（含 token 参数）',
     labelName: '配置名称（可选）',
     placeholderName: '未填写则自动识别',
     btnPushUrl: '🚀 推送至电视',
@@ -902,12 +909,12 @@ const I18N = {
     langToggle: 'English'
   },
   en: {
-    title: 'Bettbox Profile Push',
+    title: '$appName Profile Push',
     subtitle: 'Push profile to Android TV',
     tabUrl: 'Subscription URL',
     tabFile: 'Local File',
     labelUrl: 'Subscription URL',
-    placeholderUrl: 'Paste Clash Meta subscription URL here (https://...)',
+    placeholderUrl: 'Paste the full subscription URL, including any token',
     labelName: 'Profile Name (Optional)',
     placeholderName: 'Auto-detected if left empty',
     btnPushUrl: '🚀 Push to TV',
@@ -1008,7 +1015,7 @@ async function submitUrl() {
   btn.textContent = t.pushing;
   hideAlert();
   try {
-    const res = await fetch('/api/upload', {
+    const res = await fetch(location.pathname + '/api/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'url', url: url, name: name })
@@ -1038,7 +1045,7 @@ async function submitFile() {
   reader.onload = async function(e) {
     try {
       const content = e.target.result;
-      const res = await fetch('/api/upload', {
+      const res = await fetch(location.pathname + '/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'file', name: selectedFile.name, content: content })

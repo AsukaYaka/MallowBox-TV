@@ -282,11 +282,16 @@ extension AppControllerProfiles on AppController {
     }
   }
 
-  Future<void> addProfileFormURL(String url, {String? ageSecretKey}) async {
+  Future<void> addProfileFormURL(
+    String url, {
+    String? ageSecretKey,
+    String? label,
+  }) async {
     _ref.read(loadingProvider.notifier).value = true;
     try {
       final profile = await Profile.normal(
         url: url,
+        label: label,
         ageSecretKey: ageSecretKey,
       ).update();
       if (globalState.navigatorKey.currentState?.canPop() ?? false) {

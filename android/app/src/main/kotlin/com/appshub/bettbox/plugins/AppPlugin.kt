@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.lang.ref.WeakReference
+import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
@@ -333,6 +334,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 val packageName = call.arguments as? String
                 result.success(!packageName.isNullOrEmpty() && openAppDetails(packageName))
             }
+            "verifyTvRelease" -> scope.launch {
+                val payload = call.argument<String>("payload")
+                val signature = call.argument<String>("signature")
+                result.success(withContext(Dispatchers.IO) {
+                    runCatching {
+                        payload != null && signature != null && verifyTvRelease(payload, signature)
+                    }.getOrDefault(false)
+                })
+            }
             "installApk" -> scope.launch {
                 val path = call.arguments as? String
                 val installed = withContext(Dispatchers.IO) {
@@ -358,11 +368,34 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
     }
 
+    // Trust the installed APK's certificate, never a key supplied by a mirror.
+    @Suppress("DEPRECATION")
+    private fun verifyTvRelease(payload: String, signature: String): Boolean {
+        val context = BettboxApplication.getAppContext()
+        val pm = context.packageManager
+        val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+        } else {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        val signer = signers?.singleOrNull() ?: return false
+        val certificate = CertificateFactory.getInstance("X.509")
+            .generateCertificate(signer.toByteArray().inputStream())
+        return Signature.getInstance("SHA256withRSA").run {
+            initVerify(certificate.publicKey)
+            update(payload.toByteArray(Charsets.UTF_8))
+            verify(Base64.decode(signature, Base64.NO_WRAP))
+        }
+    }
+
     private fun installApk(path: String): Boolean {
         val file = File(path)
         if (!file.isFile) return false
         val context = BettboxApplication.getAppContext()
-        val viewed = runCatching {
+        // The Marshmallow installer cannot reliably handle content:// APKs.
+        // Use its package-scoped installation session and system confirmation.
+        val viewed = Build.VERSION.SDK_INT >= 24 && runCatching {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.update", file)
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
@@ -384,7 +417,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 context,
                 sessionId,
                 intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             )
             session.commit(pendingIntent.intentSender)
         }

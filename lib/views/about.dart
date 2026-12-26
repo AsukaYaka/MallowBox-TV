@@ -21,61 +21,58 @@ class Contributor {
 class AboutView extends StatelessWidget {
   const AboutView({super.key});
 
-  Future<void> _checkUpdate(BuildContext context) async {
-    final commonScaffoldState = context.commonScaffoldState;
-    if (commonScaffoldState?.mounted != true) return;
-    final res = await globalState.appController.safeRun(
-      () async => (await request.checkForUpdate(),),
-      title: appLocalizations.checkUpdate,
-      needLoading: true,
-      silence: false,
-    );
-    if (res == null) return;
-    unawaited(
-      globalState.appController.checkUpdateResultHandle(
-        data: res.$1,
-        handleError: true,
-      ),
-    );
-  }
-
   List<Widget> _buildMoreSection(BuildContext context) {
     final links = [
       _LinkTile(
-        title: 'Github Releases',
+        title: 'GitHub Releases',
         icon: Icons.star,
         onTap: () =>
-            globalState.openUrl('https://github.com/appshubcc/Bettbox'),
+            globalState.openUrl('https://github.com/$repository/releases'),
       ),
       _LinkTile(
         title: appLocalizations.checkUpdate,
         icon: Icons.refresh,
         external: false,
-        onTap: () => _checkUpdate(context),
+        onTap: globalState.appController.checkUpdateManually,
       ),
-      _LinkTile(
-        title: 'Telegram Group',
-        icon: Icons.forum_outlined,
-        onTap: () => globalState.openUrl('https://t.me/bettbox_chat'),
-      ),
-      _LinkTile(
-        title: 'Channel',
-        icon: Icons.campaign_outlined,
-        onTap: () => globalState.openUrl('https://t.me/appshub_channel'),
-      ),
-      _LinkTile(
-        prefix: 'Forked from',
-        title: 'FlClash',
-        icon: Icons.code,
-        onTap: () =>
-            globalState.openUrl('https://github.com/chen08209/FlClash'),
-      ),
-      _LinkTile(
-        prefix: 'Powered by',
-        title: 'Mihomo',
-        icon: Icons.memory,
-        onTap: () => globalState.openUrl('https://github.com/MetaCubeX/mihomo'),
-      ),
+      if (AppIdentity.isTv6) ...[
+        _LinkTile(
+          prefix: 'Forked from',
+          title: 'Bettbox',
+          icon: Icons.code,
+          onTap: () => globalState.openUrl('https://github.com/appshubcc/Bettbox'),
+        ),
+        _LinkTile(
+          prefix: 'Powered by',
+          title: 'Mihomo',
+          icon: Icons.memory,
+          onTap: () => globalState.openUrl('https://github.com/MetaCubeX/mihomo'),
+        ),
+      ] else ...[
+        _LinkTile(
+          title: 'Telegram Group',
+          icon: Icons.forum_outlined,
+          onTap: () => globalState.openUrl('https://t.me/bettbox_chat'),
+        ),
+        _LinkTile(
+          title: 'Channel',
+          icon: Icons.campaign_outlined,
+          onTap: () => globalState.openUrl('https://t.me/appshub_channel'),
+        ),
+        _LinkTile(
+          prefix: 'Forked from',
+          title: 'FlClash',
+          icon: Icons.code,
+          onTap: () =>
+              globalState.openUrl('https://github.com/chen08209/FlClash'),
+        ),
+        _LinkTile(
+          prefix: 'Powered by',
+          title: 'Mihomo',
+          icon: Icons.memory,
+          onTap: () => globalState.openUrl('https://github.com/MetaCubeX/mihomo'),
+        ),
+      ],
     ];
     return generateSection(
       title: appLocalizations.more,
@@ -272,7 +269,9 @@ class AboutView extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Image.asset(
-                          'assets/images/icon.png',
+                          AppIdentity.isTv6
+                              ? 'android/tv6/res/drawable-xxhdpi/mallow_icon.png'
+                              : 'assets/images/icon.png',
                           width: 48,
                           height: 48,
                           cacheWidth: iconCacheSize,
@@ -316,15 +315,18 @@ class AboutView extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              appLocalizations.desc,
+              AppIdentity.isTv6
+                  ? 'Android 6.0 / 6.0.1 · ARMv7\n$repository · Bettbox / Mihomo'
+                  : appLocalizations.desc,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
       ),
       const SizedBox(height: 12),
+      if (AppIdentity.isTv6) ..._buildMoreSection(context),
       ..._buildContributorsSection(),
-      ..._buildMoreSection(context),
+      if (!AppIdentity.isTv6) ..._buildMoreSection(context),
     ];
     return generateListView(items);
   }

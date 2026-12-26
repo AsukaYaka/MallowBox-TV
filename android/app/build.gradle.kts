@@ -23,7 +23,10 @@ android {
     ndkVersion = "28.2.13676358"
 
     if (tv6) {
-        sourceSets.getByName("release").manifest.srcFile("../tv6/AndroidManifest.xml")
+        sourceSets.getByName("release").apply {
+            manifest.srcFile("../tv6/AndroidManifest.xml")
+            res.srcDir("../tv6/res")
+        }
     }
 
     compileOptions {
@@ -33,9 +36,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.appshub.bettbox"
+        applicationId = if (tv6) "io.github.asukayaka.mallowbox.tv" else "com.appshub.bettbox"
         minSdk = if (tv6) 23 else 24
-        if (tv6) applicationIdSuffix = ".tv6"
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName

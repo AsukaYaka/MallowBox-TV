@@ -1,4 +1,4 @@
-name: Test a signed Android 6 TV APK
+name: Test a signed MallowBox TV APK
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      APK: Bettbox-Android6-TV-armeabi-v7a.apk
+      APK: MallowBox-TV-armeabi-v7a.apk
       TV6_IMAGE: ${{ inputs.emulator }}
     steps:
       - uses: actions/checkout@v6

@@ -341,6 +341,18 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         : _buildSearchResults(searchItems);
 
     final items = [
+      if (AppIdentity.isTv6)
+        _buildModernSection(
+          context,
+          items: [
+            ListItem(
+              leading: const AppIcon(Icons.system_update_alt),
+              title: Text(appLocalizations.checkUpdate),
+              subtitle: Text('$appName · ${globalState.packageInfo.version} · ARMv7'),
+              onTap: globalState.appController.checkUpdateManually,
+            ),
+          ],
+        ),
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);

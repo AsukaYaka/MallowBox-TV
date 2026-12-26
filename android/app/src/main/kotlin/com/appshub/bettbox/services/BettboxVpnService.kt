@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.appshub.bettbox.ColdStart
+import com.appshub.bettbox.BettboxApplication
 import com.appshub.bettbox.GlobalState
 import com.appshub.bettbox.RunState
 import com.appshub.bettbox.core.Core
@@ -175,7 +176,7 @@ class BettboxVpnService : VpnService(), BaseServiceInterface {
             }
         }
 
-        setSession("Bettbox")
+        setSession(BettboxApplication.displayName)
         setBlocking(false)
         if (Build.VERSION.SDK_INT >= 29) setMetered(false)
         if (options.allowBypass) allowBypass()

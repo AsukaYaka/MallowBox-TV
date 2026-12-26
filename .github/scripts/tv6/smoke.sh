@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-package=com.appshub.bettbox.tv6
+package=io.github.asukayaka.mallowbox.tv
 mkdir -p tv6-results
 evidence() {
   adb logcat -d > tv6-results/logcat.txt
@@ -19,8 +19,8 @@ for i in {1..6}; do
   if adb logcat -d AndroidRuntime:E '*:S' | grep -q 'FATAL EXCEPTION'; then break; fi
 done
 adb exec-out screencap -p > tv6-results/launch.png
-adb shell dumpsys activity activities | grep -E '(ResumedActivity|Resumed:).*com.appshub.bettbox.tv6'
+adb shell dumpsys activity activities | grep -E "(ResumedActivity|Resumed:).*$package"
 adb shell uiautomator dump /sdcard/tv6.xml
 adb pull /sdcard/tv6.xml tv6-results/tree.xml
-grep -q 'com.appshub.bettbox.tv6' tv6-results/tree.xml
+grep -Fq "$package" tv6-results/tree.xml
 python3 -u .github/scripts/tv6/subscription.py

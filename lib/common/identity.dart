@@ -5,10 +5,11 @@ class AppIdentity {
   static const isDev = _useDevIdentity;
   static const isStandard = _useStandardBuild;
 
-  static const productName = 'Bettbox';
-  static const devSuffix = 'Dev';
   static const isTv6 = bool.fromEnvironment('BETTBOX_TV6');
-  static const packageId = isTv6 ? 'com.appshub.bettbox.tv6' : 'com.appshub.bettbox';
+  static const tvPackageId = 'io.github.asukayaka.mallowbox.tv';
+  static const packageId = isTv6 ? tvPackageId : 'com.appshub.bettbox';
+  static const productName = isTv6 ? 'MallowBox TV' : 'Bettbox';
+  static const devSuffix = 'Dev';
 
   static const compactName = isDev ? '$productName$devSuffix' : productName;
   static const displayName = isDev ? '$productName Dev' : productName;

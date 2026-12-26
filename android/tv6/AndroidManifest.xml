@@ -5,9 +5,16 @@
     <uses-sdk tools:overrideLibrary="com.llfbandit.app_links,dev.fluttercommunity.plus.wakelock,io.flutter.plugins.flutter_plugin_android_lifecycle,io.flutter.plugins.imagepicker,io.flutter.plugins.sharedpreferences,io.flutter.plugins.urllauncher,io.material.plugins.dynamic_color" />
 
     <application
-        android:label="Bettbox TV 6"
+        android:label="MallowBox TV"
+        android:icon="@drawable/mallow_icon"
+        android:roundIcon="@drawable/mallow_icon"
         android:allowBackup="false"
-        tools:replace="android:label">
+        tools:replace="android:label,android:icon,android:roundIcon">
+        <activity
+            android:name="com.appshub.bettbox.MainActivity"
+            android:icon="@drawable/mallow_icon"
+            android:roundIcon="@drawable/mallow_icon"
+            tools:replace="android:icon,android:roundIcon" />
         <service
             android:name="com.appshub.bettbox.services.BettboxTileService"
             tools:node="remove" />

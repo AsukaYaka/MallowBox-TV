@@ -23,7 +23,7 @@ extension AppControllerUpdate on AppController {
       unawaited(appUpdater.removeVersion(globalState.packageInfo.version));
     }
 
-    if (!isAutoCheck && !forceCheck) return;
+    if (!isAutoCheck && (AppIdentity.isTv6 || !forceCheck)) return;
 
     final Map<String, dynamic>? res;
     try {
@@ -83,7 +83,7 @@ extension AppControllerUpdate on AppController {
 
   Future<void> _autoDownloadAppUpdate() async {
     if (!appUpdater.isSupported || !_isAutoDownloadUpdate) return;
-    if (!globalState.isStart) return;
+    if (!AppIdentity.isTv6 && !globalState.isStart) return;
     await downloadAppUpdate(silent: true);
   }
 
@@ -207,6 +207,17 @@ extension AppControllerUpdate on AppController {
     }
   }
 
+  Future<void> checkUpdateManually() async {
+    final res = await safeRun(
+      () async => (await request.checkForUpdate(),),
+      title: appLocalizations.checkUpdate,
+      needLoading: true,
+      silence: false,
+    );
+    if (res == null) return;
+    await checkUpdateResultHandle(data: res.$1, handleError: true);
+  }
+
   Future<void> checkUpdateResultHandle({
     Map<String, dynamic>? data,
     bool handleError = false,
@@ -239,9 +250,11 @@ extension AppControllerUpdate on AppController {
           : status == AppUpdateStatus.ready
           ? appLocalizations.install
           : appLocalizations.download,
-      cancelText: supported ? appLocalizations.viewChangelog : null,
+      cancelText: AppIdentity.isTv6
+          ? appLocalizations.cancel
+          : supported ? appLocalizations.viewChangelog : null,
     );
-    if (res == null || (!supported && !res)) return;
+    if (res == null || (!res && (!supported || AppIdentity.isTv6))) return;
     if (!supported || !res) {
       return globalState.openUrl(appUpdater.releaseTagUrl(tagName));
     }

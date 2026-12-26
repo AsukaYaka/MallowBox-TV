@@ -378,9 +378,11 @@ class Request {
   }
 
   Future<Map<String, dynamic>?> checkForUpdate() async {
-    // Upstream APKs need Android 7 and carry a different package and signature.
-    if (AppIdentity.isTv6) return null;
     try {
+      if (AppIdentity.isTv6) {
+        final tag = await appUpdater.checkTvUpdate();
+        return tag == null ? null : {'tag_name': tag};
+      }
       final t = DateTime.now().millisecondsSinceEpoch;
       final response = await _dio
           .get(
