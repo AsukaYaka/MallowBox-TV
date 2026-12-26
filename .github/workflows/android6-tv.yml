@@ -3,6 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [android6-tv]
+    paths-ignore:
+      - '.github/scripts/tv6/emulator.sh'
+      - '.github/scripts/tv6/smoke.sh'
+      - '.github/workflows/tv6-test.yml'
+      - '**.md'
 
 permissions:
   contents: read

@@ -9,7 +9,7 @@ export ANDROID_AVD_HOME="$work/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 sudo apt-get update -q -o Acquire::Retries=3 > "$work/apt.log"
 sudo apt-get install -y -q --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libnss3 libxcomposite1 libasound2t64 >> "$work/apt.log"
-sdkmanager --install "$image" 'platform-tools' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
+sdkmanager --install "$image" 'platform-tools' 'emulator' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
 avdmanager create avd -f -n tv6 -k "$image" -p "$work/tv6.avd" -d tv_720p <<< no
 # avdmanager and emulator can use different XDG defaults on Linux.
 printf 'avd.ini.encoding=UTF-8\npath=%s/tv6.avd\ntarget=android-23\n' "$work" > "$ANDROID_AVD_HOME/tv6.ini"
