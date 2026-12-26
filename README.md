@@ -21,6 +21,11 @@
   <a href="readme/README_ru.md">Русский</a> · <a href="readme/README_fa.md">فارسی</a>
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Upstream-GPL--3.0-blue?style=flat-square" alt="Upstream GPL-3.0"></a>
+  <a href="LICENSE-MITNC"><img src="https://img.shields.io/badge/License-MITNC--1.1-red?style=flat-square" alt="MITNC-1.1"></a>
+</p>
+
 ## 我的电视该装哪个包？
 
 **处理器是 ARMv8-A、安卓系统是 32 位 ARMv7-A 的电视，请安装 `MallowBox-TV-armeabi-v7a.apk`。** 选包以系统支持的 ABI 为准。这个版本面向 API 23 且支持 `armeabi-v7a` 的设备。
@@ -58,4 +63,4 @@
 
 [GitHub Actions](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml) 负责构建、签名和 Android TV 6.0 ARMv7 模拟器测试。测试使用临时订阅和直连规则，检查导入、系统 VPN 授权和隧道状态。具体电视固件可能限制 APK 安装或 VPN 服务。
 
-感谢 [Bettbox](https://github.com/appshubcc/Bettbox)、[FlClash](https://github.com/chen08209/FlClash)、[Mihomo](https://github.com/MetaCubeX/mihomo) 及其贡献者。保留上游版权和 [GPL-3.0 许可](LICENSE)。[签名说明](SIGNING-POLICY.md) · [构建和发布流程](android/tv6/README.md#维护与发布)
+感谢 [Bettbox](https://github.com/appshubcc/Bettbox)、[FlClash](https://github.com/chen08209/FlClash)、[Mihomo](https://github.com/MetaCubeX/mihomo) 及其贡献者。上游代码及衍生部分保留原有版权与 [GPL-3.0 许可](LICENSE)；本仓库维护者新增的原创修改与内容采用 [MITNC-1.1](LICENSE-MITNC)（[MIT + No Capture](https://github.com/the-shop/mitnc)）许可证。[签名说明](SIGNING-POLICY.md) · [构建和发布流程](android/tv6/README.md#维护与发布)
