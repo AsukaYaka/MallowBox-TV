@@ -78,6 +78,18 @@ def screenshot(name):
     (RESULTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
+def check_update():
+    """Run against the current published APK and its real signed update feed."""
+    tap(wait_for("disclaimer", "^Agree$"))
+    tap(wait_for("dashboard", "^More$"))
+    update = wait_for("tools", r"Check for Updates")
+    screenshot("tools")
+    tap(update)
+    wait_for("checked", r"Already on the latest version", timeout=120)
+    screenshot("checked")
+    print("Verified signed release metadata through the TV update UI")
+
+
 def import_profile():
     tap(wait_for("disclaimer", "^Agree$"))
     tap(wait_for("dashboard", r"^Profiles\b"))
@@ -129,5 +141,8 @@ def start_vpn():
 if __name__ == "__main__":
     if os.environ.get("ANDROID_SERIAL") != "emulator-5554" or os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("Run only on the disposable CI emulator")
-    import_profile()
-    start_vpn()
+    if os.environ.get("TV6_TEST") == "update":
+        check_update()
+    else:
+        import_profile()
+        start_vpn()

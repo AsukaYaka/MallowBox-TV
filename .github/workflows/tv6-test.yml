@@ -11,6 +11,11 @@ on:
         type: choice
         options: [tv, phone]
         default: tv
+      test:
+        description: Test subscription import or the live update feed after publishing
+        type: choice
+        options: [subscription, update]
+        default: subscription
 
 permissions:
   actions: read
@@ -24,6 +29,7 @@ jobs:
     env:
       APK: MallowBox-TV-armeabi-v7a.apk
       TV6_IMAGE: ${{ inputs.emulator }}
+      TV6_TEST: ${{ inputs.test }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -34,7 +40,7 @@ jobs:
           run-id: ${{ inputs.run_id }}
           name: ${{ env.APK }}
           skip-decompress: true
-      - name: Test installation, startup and subscription
+      - name: Test installation, startup and ${{ inputs.test }}
         run: bash .github/scripts/tv6/emulator.sh bash .github/scripts/tv6/smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
