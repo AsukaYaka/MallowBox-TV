@@ -421,6 +421,9 @@ data object VpnPlugin {
 
     private fun getCellularOperator(caps: NetworkCapabilities): String {
         val telephony = BettboxApplication.getAppContext().getSystemService<TelephonyManager>() ?: return ""
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return telephony.networkOperator.orEmpty().ifEmpty { telephony.simOperator.orEmpty() }
+        }
         val specified = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             (caps.networkSpecifier as? TelephonyNetworkSpecifier)?.subscriptionId
                 ?.takeIf { it != SubscriptionManager.INVALID_SUBSCRIPTION_ID }
@@ -475,6 +478,9 @@ data object VpnPlugin {
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             networks.add(network)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+                getDefaultPhysicalUpstreamNetwork()?.let(::handleDefaultNetworkChanged)
+            }
             syncUnderlyingNetworks(availableNetwork = network)
             SmartAutoStop.check()
         }
@@ -482,6 +488,10 @@ data object VpnPlugin {
         override fun onLost(network: Network) {
             networks.remove(network)
             networkDnsMap.remove(network)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N && defaultNetwork == network) {
+                defaultNetwork = null
+                getDefaultPhysicalUpstreamNetwork(exclude = network)?.let(::handleDefaultNetworkChanged)
+            }
             onUpdateNetwork()
             syncUnderlyingNetworks(lostNetwork = network)
             SmartAutoStop.check()
@@ -521,9 +531,11 @@ data object VpnPlugin {
             android.util.Log.e("VpnPlugin", "Failed to register network callback: ${it.message}")
             return
         }
-        registerDefaultNetworkCallback()
+        // Marshmallow uses the physical network callbacks above, including Ethernet.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) registerDefaultNetworkCallback()
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.N)
     private fun registerDefaultNetworkCallback() {
         val cm = connectivity ?: return
         val handler = Handler(Looper.getMainLooper())
@@ -548,7 +560,9 @@ data object VpnPlugin {
         if (!networkCallbackRegistered.compareAndSet(true, false)) return
         cancelOfflineUnderlyingCheck()
         runCatching {
-            connectivity?.unregisterNetworkCallback(defaultNetworkCallback)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                connectivity?.unregisterNetworkCallback(defaultNetworkCallback)
+            }
         }
         runCatching {
             connectivity?.unregisterNetworkCallback(callback)

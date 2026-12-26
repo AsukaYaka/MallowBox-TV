@@ -1,6 +1,12 @@
 
 allprojects {
     repositories {
+        if (providers.gradleProperty("bettboxTv6").orNull == "true") {
+            exclusiveContent {
+                forRepository { maven { url = uri(rootProject.file("../build/tv6-maven")) } }
+                filter { includeModule("io.flutter", "flutter_embedding_release") }
+            }
+        }
         google()
         mavenCentral()
     }

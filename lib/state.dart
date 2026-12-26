@@ -268,7 +268,8 @@ class GlobalState {
     await AppLocalizations.load(locale);
   }
 
-  bool get isAndroidTV => _isAndroidTV ?? false;
+  // Some TV firmwares advertise phone UI mode and no Leanback features.
+  bool get isAndroidTV => AppIdentity.isTv6 || (_isAndroidTV ?? false);
 
   @visibleForTesting
   set isAndroidTV(bool value) => _isAndroidTV = value;

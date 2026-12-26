@@ -1,6 +1,7 @@
 package com.appshub.bettbox
 
 import android.content.ComponentName
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -108,6 +109,7 @@ object GlobalState {
     }
 
     fun requestTileUpdate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         mainHandler.post {
             BettboxTileService.refreshActive()
             requestListeningStateSafely()

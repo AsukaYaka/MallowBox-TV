@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Only the audited Flutter plugins in pubspec.lock declare API 24 here.
+         Newly introduced dependencies must still pass manifest validation. -->
+    <uses-sdk tools:overrideLibrary="com.llfbandit.app_links,dev.fluttercommunity.plus.wakelock,io.flutter.plugins.flutter_plugin_android_lifecycle,io.flutter.plugins.imagepicker,io.flutter.plugins.sharedpreferences,io.flutter.plugins.urllauncher,io.material.plugins.dynamic_color" />
+
+    <application
+        android:label="Bettbox TV 6"
+        android:allowBackup="false"
+        tools:replace="android:label">
+        <service
+            android:name="com.appshub.bettbox.services.BettboxTileService"
+            tools:node="remove" />
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+    </application>
+</manifest>

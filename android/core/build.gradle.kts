@@ -2,13 +2,16 @@ plugins {
     id("com.android.library")
 }
 
+val tv6 = providers.gradleProperty("bettboxTv6").orNull == "true"
+
 android {
     namespace = "com.appshub.bettbox.core"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        minSdk = 24
+        minSdk = if (tv6) 23 else 24
+        if (tv6) ndk.abiFilters.add("armeabi-v7a")
     }
 
     buildTypes {

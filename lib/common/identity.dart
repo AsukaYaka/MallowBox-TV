@@ -7,7 +7,8 @@ class AppIdentity {
 
   static const productName = 'Bettbox';
   static const devSuffix = 'Dev';
-  static const packageId = 'com.appshub.bettbox';
+  static const isTv6 = bool.fromEnvironment('BETTBOX_TV6');
+  static const packageId = isTv6 ? 'com.appshub.bettbox.tv6' : 'com.appshub.bettbox';
 
   static const compactName = isDev ? '$productName$devSuffix' : productName;
   static const displayName = isDev ? '$productName Dev' : productName;

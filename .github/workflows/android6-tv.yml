@@ -3,16 +3,128 @@ on:
   workflow_dispatch:
   push:
     branches: [android6-tv]
+
 permissions:
   contents: read
+
+env:
+  APK: Bettbox-Android6-TV-armeabi-v7a.apk
+  BUILD_TOOLS: 36.0.0
+
 jobs:
-  tv:
-    name: Android TV 6.0 ARMv7
+  build:
+    name: Build ARMv7 release
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
+      ORG_GRADLE_PROJECT_bettboxTv6: 'true'
+      SENTRY_BACKEND: none
+      GOARM: '7'
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Start Android 6 TV
-        run: bash .github/scripts/tv6/emulator.sh adb shell wm size
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-go@v6
+        with:
+          go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
+          go-version: '1.26'
+          cache-dependency-path: core/go.sum
+      - name: Install Android and Rust targets
+        run: |
+          rustup target add armv7-linux-androideabi
+          ndk=28.2.13676358
+          sdkmanager --install "ndk;$ndk" 'cmake;3.22.1' 'platforms;android-36' "build-tools;$BUILD_TOOLS"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Backport Flutter's Android embedding
+        run: python3 android/tv6/prepare_embedding.py
+      - name: Get packages and generate Dart sources
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run build_runner build
+      - name: Build Bettbox Lite and its bundled rules
+        run: |
+          dart setup.dart android --arch arm --out core-only
+          test -s libclash/android/armeabi-v7a/libmeta.so
+          test -s libclash/android/armeabi-v7a/libmeta.h
+      - name: Assemble TV release
+        run: |
+          flutter build apk --release --no-pub --target-platform android-arm --split-per-abi \
+            --dart-define=APP_ENV=stable --dart-define=BETTBOX_TV6=true
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk tv6-input.apk
+          bash .github/scripts/tv6/verify.sh tv6-input.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tv6-signing-input
+          path: tv6-input.apk
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    name: Sign APK for Android 6
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tv6-signing-input
+      - name: Sign and verify JAR and APK signatures
+        env:
+          STORE: ${{ secrets.TV6_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.TV6_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          key="$RUNNER_TEMP/tv6.p12"
+          umask 077
+          trap 'rm -f "$key"' EXIT
+          test -n "$STORE" && test -n "$STORE_PASSWORD" || { echo "Configure TV6_KEYSTORE and TV6_STORE_PASSWORD"; exit 1; }
+          printf '%s' "$STORE" | base64 --decode > "$key"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias tv6 --ks-pass env:STORE_PASSWORD \
+            --v1-signing-enabled true --v2-signing-enabled true --out "$APK" tv6-input.apk
+          "$tools/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee verify.log
+          grep -q 'Verified using v1 scheme .*: true' verify.log
+          "$tools/zipalign" -c 4 "$APK"
+          sha256sum "$APK" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.APK }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+
+  tv:
+    name: Android TV 6.0 ARMv7
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.APK }}
+          skip-decompress: true
+      - name: Test the signed APK on API 23
+        run: bash .github/scripts/tv6/emulator.sh bash .github/scripts/tv6/smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tv6-test-results
+          path: |
+            ${{ runner.temp }}/tv6/emulator.log
+            tv6-results/
+          retention-days: 5

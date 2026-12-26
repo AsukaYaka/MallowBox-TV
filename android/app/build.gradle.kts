@@ -15,19 +15,27 @@ val mKeyAlias: String? = localProperties.getProperty("keyAlias")
 val mKeyPassword: String? = localProperties.getProperty("keyPassword")
 val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
 
+val tv6 = providers.gradleProperty("bettboxTv6").orNull == "true"
+
 android {
     namespace = "com.appshub.bettbox"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    if (tv6) {
+        sourceSets.getByName("release").manifest.srcFile("../tv6/AndroidManifest.xml")
+    }
+
     compileOptions {
+        isCoreLibraryDesugaringEnabled = tv6
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
         applicationId = "com.appshub.bettbox"
-        minSdk = 24
+        minSdk = if (tv6) 23 else 24
+        if (tv6) applicationIdSuffix = ".tv6"
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -81,6 +89,7 @@ flutter {
 }
 
 dependencies {
+    if (tv6) coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":core"))
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.9") {
