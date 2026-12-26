@@ -4,11 +4,15 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-23;android-tv;armeabi-v7a'
 work="${RUNNER_TEMP:-/tmp}/tv6"
-mkdir -p "$work"
+export ANDROID_AVD_HOME="$work/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 sudo apt-get update -q -o Acquire::Retries=3 > "$work/apt.log"
 sudo apt-get install -y -q --no-install-recommends libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libnss3 libxcomposite1 libasound2t64 >> "$work/apt.log"
 sdkmanager --install "$image" 'platform-tools' 'emulator' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
-avdmanager create avd -f -n tv6 -k "$image" -d tv_720p <<< no
+avdmanager create avd -f -n tv6 -k "$image" -p "$work/tv6.avd" -d tv_720p <<< no
+# avdmanager and emulator can use different XDG defaults on Linux.
+printf 'avd.ini.encoding=UTF-8\npath=%s/tv6.avd\ntarget=android-23\n' "$work" > "$ANDROID_AVD_HOME/tv6.ini"
+grep -E '^(abi.type|image.sysdir|hw.cpu|hw.lcd)' "$work/tv6.avd/config.ini"
 adb start-server
 emulator -avd tv6 -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
   -accel off -gpu swiftshader_indirect -memory 1536 -partition-size 1536 -no-metrics \
