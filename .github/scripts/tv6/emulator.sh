@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run a command on a disposable Android TV Marshmallow ARMv7 AVD.
+set -euo pipefail
+export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+image='system-images;android-23;android-tv;armeabi-v7a'
+work="${RUNNER_TEMP:-/tmp}/tv6"
+mkdir -p "$work"
+sdkmanager --install "$image" 'platform-tools' 'emulator' > "$work/sdkmanager.log" || { tail -c 1200 "$work/sdkmanager.log"; exit 1; }
+avdmanager create avd -f -n tv6 -k "$image" -d tv_720p <<< no
+emulator -version
+adb start-server
+emulator -avd tv6 -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
+  -accel off -gpu swiftshader_indirect -memory 1536 -partition-size 1536 -no-metrics \
+  > "$work/emulator.log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+export ANDROID_SERIAL=emulator-5554
+for i in {1..150}; do
+  if ! kill -0 "$pid" 2>/dev/null; then cat "$work/emulator.log"; exit 1; fi
+  boot=$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+  if [ "$boot" = 1 ]; then break; fi
+  if (( i % 10 == 0 )); then
+    echo "Booting ($i)..."
+    tail -n 3 "$work/emulator.log"
+    timeout 6 adb logcat -d -t 5 || true
+  fi
+  sleep 4
+done
+if [ "$boot" != 1 ]; then tail -n 80 "$work/emulator.log"; exit 1; fi
+adb shell getprop ro.build.version.release
+adb shell getprop ro.build.version.sdk | grep -w 23
+adb shell getprop ro.product.cpu.abi | grep -w armeabi-v7a
+adb shell pm list features | grep -E 'television|leanback'
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$setting" 0
+done
+adb shell input keyevent KEYCODE_HOME
+"$@"

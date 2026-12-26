@@ -1,0 +1,18 @@
+name: Bettbox Android 6 TV
+on:
+  workflow_dispatch:
+  push:
+    branches: [android6-tv]
+permissions:
+  contents: read
+jobs:
+  tv:
+    name: Android TV 6.0 ARMv7
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Start Android 6 TV
+        run: bash .github/scripts/tv6/emulator.sh adb shell wm size
