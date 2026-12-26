@@ -1,34 +1,46 @@
-name: Check Android 6 TV emulator
+name: Test a signed Android 6 TV APK
 on:
-  push:
-    branches: [android6-tv]
-    paths:
-      - .github/scripts/tv6/emulator.sh
-      - .github/workflows/tv6-test.yml
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID for the signed TV APK in this repository
+        required: true
+        type: string
+      emulator:
+        description: Android 6 test image
+        type: choice
+        options: [tv, phone, classic]
+        default: tv
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
-  boot:
+  test:
+    name: Android 6 / ${{ inputs.emulator }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [classic, qemu2]
+    timeout-minutes: 40
+    env:
+      APK: Bettbox-Android6-TV-armeabi-v7a.apk
+      TV6_IMAGE: ${{ inputs.emulator }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Boot TV image
-        env:
-          TV6_ENGINE: ${{ matrix.engine }}
-        run: bash .github/scripts/tv6/emulator.sh adb shell wm size
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: ${{ env.APK }}
+          skip-decompress: true
+      - name: Test installation, startup and subscription
+        run: bash .github/scripts/tv6/emulator.sh bash .github/scripts/tv6/smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: emulator-${{ matrix.engine }}
-          path: ${{ runner.temp }}/tv6/emulator.log
-          retention-days: 1
+          name: tv6-test-results
+          path: |
+            ${{ runner.temp }}/tv6/emulator.log
+            tv6-results/
+          retention-days: 5

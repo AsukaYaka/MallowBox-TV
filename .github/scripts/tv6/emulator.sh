@@ -2,7 +2,12 @@
 # Run a command on a disposable Android TV Marshmallow ARMv7 AVD.
 set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-image='system-images;android-23;android-tv;armeabi-v7a'
+case "${TV6_IMAGE:-tv}" in
+  tv) image='system-images;android-23;android-tv;armeabi-v7a'; engine=qemu2 ;;
+  classic) image='system-images;android-23;android-tv;armeabi-v7a'; engine=classic ;;
+  phone) image='system-images;android-23;default;arm64-v8a'; engine=qemu2 ;;
+  *) exit 2 ;;
+esac
 work="${RUNNER_TEMP:-/tmp}/tv6"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_AVD_HOME="$work/avd"
@@ -19,13 +24,13 @@ curl -fLsS --retry 4 https://dl.google.com/android/repository/emulator-linux-539
 echo "cb3937ff7dbe7c9db48932d0ad6628c766a3b77a810839a902dea423d2b9c614  $work/emu.zip" | sha256sum -c -
 unzip -q "$work/emu.zip" -d "$work"
 adb start-server
-"$work/emulator/emulator" -avd tv6 -engine "${TV6_ENGINE:-classic}" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
-  -gpu swiftshader_indirect -memory 1024 -partition-size 1536 -verbose \
+"$work/emulator/emulator" -avd tv6 -engine "$engine" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
+  -gpu swiftshader_indirect -memory 1024 -partition-size 1536 -verbose -show-kernel \
   > "$work/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 export ANDROID_SERIAL=emulator-5554
-for i in {1..150}; do
+for i in {1..225}; do
   if ! kill -0 "$pid" 2>/dev/null; then tail -n 130 "$work/emulator.log"; exit 1; fi
   boot=$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
   if [ "$boot" = 1 ]; then break; fi
@@ -39,8 +44,12 @@ done
 if [ "$boot" != 1 ]; then tail -n 80 "$work/emulator.log"; exit 1; fi
 adb shell getprop ro.build.version.release
 adb shell getprop ro.build.version.sdk | grep -w 23
-adb shell getprop ro.product.cpu.abi | grep -w armeabi-v7a
-adb shell pm list features | grep -E 'television|leanback'
+adb shell getprop ro.product.cpu.abilist | grep -w armeabi-v7a
+if [[ "$image" = *android-tv* ]]; then
+  adb shell pm list features | grep -E 'television|leanback'
+fi
+adb shell settings put global device_provisioned 1
+adb shell settings put secure user_setup_complete 1
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$setting" 0
 done
