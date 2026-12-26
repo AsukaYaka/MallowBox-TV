@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - '.github/scripts/tv6/emulator.sh'
       - '.github/scripts/tv6/smoke.sh'
+      - '.github/scripts/tv6/subscription.py'
       - '.github/workflows/tv6-test.yml'
       - '**.md'
 
@@ -114,7 +115,7 @@ jobs:
     name: Android TV 6.0 ARMv7
     needs: sign
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:

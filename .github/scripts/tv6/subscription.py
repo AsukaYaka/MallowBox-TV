@@ -1,0 +1,130 @@
+"""Exercise the signed APK on the disposable English API 23 AVD, without a real subscription."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from threading import Event, Thread
+import time
+from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
+
+RESULTS = Path("tv6-results")
+PACKAGE = "com.appshub.bettbox.tv6"
+PROFILE = b"""proxies:
+  - {name: TV6Node, type: http, server: 127.0.0.1, port: 8080}
+proxy-groups:
+  - {name: TV6Group, type: select, proxies: [DIRECT, TV6Node]}
+rules:
+  - MATCH,TV6Group
+"""
+
+
+class Subscription(BaseHTTPRequestHandler):
+    downloaded = Event()
+
+    def do_GET(self):
+        if self.path != "/subscription":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/yaml")
+        self.send_header("Content-Disposition", 'attachment; filename="MarshmallowTV.yaml"')
+        self.send_header("Subscription-Userinfo", "upload=0; download=1048576; total=1073741824")
+        self.send_header("Content-Length", str(len(PROFILE)))
+        self.end_headers()
+        self.wfile.write(PROFILE)
+        self.downloaded.set()
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], timeout=40)
+
+
+def wait_for(step, pattern, package=PACKAGE, timeout=75):
+    deadline = time.monotonic() + timeout
+    print(f"Waiting for {step}")
+    while time.monotonic() < deadline:
+        time.sleep(3)
+        try:
+            adb("shell", "rm", "-f", "/sdcard/tv6.xml")
+            adb("shell", "uiautomator", "dump", "/sdcard/tv6.xml")
+            xml = adb("exec-out", "cat", "/sdcard/tv6.xml")
+            tree = ET.fromstring(xml)
+        except (subprocess.SubprocessError, ET.ParseError) as error:
+            print(error)
+            continue
+        (RESULTS / f"{step}.xml").write_bytes(xml)
+        labels = []
+        for node in tree.iter("node"):
+            label = node.get("content-desc") or node.get("text") or node.get("resource-id")
+            if not label:
+                continue
+            labels.append(label[:100])
+            if node.get("package") == package and re.search(pattern, label, re.I):
+                print(f"{step}: {label[:120]!r} {node.get('bounds')}")
+                return node
+        print("Visible:", labels[:30])
+    raise TimeoutError(step)
+
+
+def tap(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def screenshot(name):
+    (RESULTS / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def import_profile():
+    tap(wait_for("disclaimer", "^Agree$"))
+    tap(wait_for("dashboard", r"^Profiles\b"))
+    tap(wait_for("profiles", r"\bAdd Profile\b"))
+    tap(wait_for("add", r"^QR Code\b"))
+    qr = wait_for("qr", r"http://[0-9.]+:\d+")
+    screenshot("qr")
+    port = re.search(r"http://[0-9.]+:(\d+)", qr.get("content-desc") or qr.get("text"))[1]
+    # Simulate the phone using the same LAN import page and JSON form as the QR code.
+    forward = adb("forward", "tcp:0", f"tcp:{port}").decode().strip()
+    page = f"http://127.0.0.1:{forward}"
+    with urlopen(page, timeout=20) as response:
+        if b"/api/upload" not in response.read():
+            raise RuntimeError("TV import page unavailable")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Subscription) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        # 10.0.2.2 is the emulator's alias for the runner's loopback address.
+        data = json.dumps({"url": f"http://10.0.2.2:{server.server_port}/subscription"}).encode()
+        req = Request(page + "/api/upload", data, {"Content-Type": "application/json"})
+        with urlopen(req, timeout=20) as response:
+            if json.load(response).get("success") is not True:
+                raise RuntimeError("TV rejected the subscription URL")
+        if not Subscription.downloaded.wait(60):
+            raise RuntimeError("TV did not fetch the subscription")
+        wait_for("imported", "MarshmallowTV", timeout=120)
+        screenshot("imported")
+        server.shutdown()
+
+
+def start_vpn():
+    tap(wait_for("navigation", r"^Home\b"))
+    tap(wait_for("switch", r"^Disabled\b"))
+    tap(wait_for("permission", r"^OK$|^android:id/button1$", "com.android.vpndialogs"))
+    wait_for("running", r"^Enabled\b", timeout=120)
+    time.sleep(8)
+    services = adb("shell", "dumpsys", "activity", "services", PACKAGE)
+    network = adb("shell", "ip", "addr")
+    (RESULTS / "services.txt").write_bytes(services)
+    (RESULTS / "network.txt").write_bytes(network)
+    screenshot("running")
+    if b"BettboxVpnService" not in services or not re.search(rb"\btun\d+:.*\bUP\b", network):
+        raise RuntimeError("VPN service or tunnel missing")
+    print("Subscription imported and Android VPN tunnel is up")
+
+
+if __name__ == "__main__":
+    if os.environ.get("ANDROID_SERIAL") != "emulator-5554" or os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("Run only on the disposable CI emulator")
+    import_profile()
+    start_vpn()

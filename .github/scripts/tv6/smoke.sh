@@ -23,3 +23,4 @@ adb shell dumpsys activity activities | grep -E '(ResumedActivity|Resumed:).*com
 adb shell uiautomator dump /sdcard/tv6.xml
 adb pull /sdcard/tv6.xml tv6-results/tree.xml
 grep -q 'com.appshub.bettbox.tv6' tv6-results/tree.xml
+python3 -u .github/scripts/tv6/subscription.py
