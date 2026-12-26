@@ -85,6 +85,8 @@
 
 ## 安装与下载
 
+> **Android 6.0 / 6.0.1 电视**请看[本分支的安装与订阅说明](android/tv6/README.md)。下表列出上游发行版的要求。
+
 前往 **[GitHub Releases](https://github.com/appshubcc/Bettbox/releases/latest)** 下载对应平台的最新安装包：
 
 | 平台 | 最低系统要求 | 支持架构 / 版本 | 说明 |
