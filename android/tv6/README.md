@@ -2,6 +2,8 @@
 
 [返回首页](../../README.md) · [正式版下载](https://github.com/AsukaYaka/MallowBox-TV/releases/latest) · [构建记录](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml)
 
+[1.0.1-pre.1 审查记录与测试结果](REVIEW-1.0.1-pre.1.md)
+
 ## 选包与安装
 
 目标系统为 Android 6.0 / 6.0.1（API 23），支持 32 位 ARM 的 `armeabi-v7a`。ARMv8-A 芯片运行 32 位 Android 时也使用这个包。已连接 ADB 的用户可用 `adb shell getprop ro.product.cpu.abilist` 查看系统 ABI。
