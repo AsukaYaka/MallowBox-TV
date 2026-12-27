@@ -53,7 +53,7 @@ open "\$3"
         )
         ..httpClientAdapter = IOHttpClientAdapter(
           createHttpClient: () {
-            final client = HttpClient();
+            final client = BettboxHttpOverrides.createTrustedClient();
             client.findProxy = BettboxHttpOverrides.handleFindProxy;
             return client;
           },

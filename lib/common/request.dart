@@ -46,7 +46,7 @@ class Request {
     _dio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
     _dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
-        final client = HttpClient();
+        final client = BettboxHttpOverrides.createTrustedClient();
         client.autoUncompress = false;
         return client;
       },
@@ -54,7 +54,7 @@ class Request {
     _clashDio = Dio();
     _clashDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
-        final client = HttpClient();
+        final client = BettboxHttpOverrides.createTrustedClient();
         client.autoUncompress = false;
         client.findProxy = (Uri uri) {
           client.userAgent = globalState.ua;

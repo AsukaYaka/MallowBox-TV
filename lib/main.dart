@@ -75,6 +75,9 @@ Future<void> _runApp() async {
   if (system.isWindows) {
     clipboardExt.init();
   }
+  if (AppIdentity.isTv6) {
+    await BettboxHttpOverrides.loadTvTrustedRoots();
+  }
   HttpOverrides.global = BettboxHttpOverrides();
   runApp(ProviderScope(retry: (_, _) => null, child: const Application()));
 }
