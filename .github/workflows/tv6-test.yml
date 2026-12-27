@@ -12,9 +12,9 @@ on:
         options: [tv, phone]
         default: tv
       test:
-        description: Test subscription import or the live update feed after publishing
+        description: Test import, upgrade from 1.0.0 or the published update feed
         type: choice
-        options: [subscription, update]
+        options: [subscription, upgrade, update]
         default: subscription
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      APK: MallowBox-TV-armeabi-v7a.apk
+      APK: ${{ inputs.test == 'upgrade' && 'MallowBox-TV-universal.apk' || 'MallowBox-TV-armeabi-v7a.apk' }}
       TV6_IMAGE: ${{ inputs.emulator }}
       TV6_TEST: ${{ inputs.test }}
     steps:
@@ -40,6 +40,12 @@ jobs:
           run-id: ${{ inputs.run_id }}
           name: ${{ env.APK }}
           skip-decompress: true
+      - name: Fetch the original signed TV release for an in-place upgrade
+        if: inputs.test == 'upgrade'
+        run: |
+          curl -fLsS --retry 3 -o baseline.apk \
+            https://github.com/AsukaYaka/MallowBox-TV/releases/download/tv-v1.0.0/MallowBox-TV-armeabi-v7a.apk
+          echo 'd61e4e332d0ee00ff2d14a6d7ec65d3556b26c02b2b2b32a9a237af0a89ef2ff  baseline.apk' | sha256sum -c -
       - name: Test installation, startup and ${{ inputs.test }}
         run: bash .github/scripts/tv6/emulator.sh bash .github/scripts/tv6/smoke.sh
       - uses: actions/upload-artifact@v7

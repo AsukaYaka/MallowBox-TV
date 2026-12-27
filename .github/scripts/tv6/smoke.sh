@@ -8,7 +8,9 @@ evidence() {
   adb exec-out screencap -p > tv6-results/screen.png
 }
 trap evidence EXIT
-adb install -r "$APK" | tee tv6-results/install.txt
+initial="$APK"
+if [[ "${TV6_TEST:-}" == upgrade ]]; then initial=baseline.apk; fi
+adb install -r "$initial" | tee tv6-results/install.txt
 grep -q Success tv6-results/install.txt
 adb logcat -c
 timeout 100 adb shell am start -W -n "$package/com.appshub.bettbox.MainActivity" || true

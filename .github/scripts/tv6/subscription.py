@@ -135,6 +135,26 @@ def import_profile():
         server.shutdown()
 
 
+def upgrade():
+    # Give the baseline app a chance to persist the imported subscription.
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(10)
+    result = subprocess.check_output(["adb", "install", "-r", os.environ["APK"]], timeout=240)
+    print(result.decode())
+    if b"Success" not in result:
+        raise RuntimeError("In-place installation failed")
+    package = adb("shell", "dumpsys", "package", PACKAGE)
+    (RESULTS / "upgraded-package.txt").write_bytes(package)
+    version = re.search(rb"versionCode=(\d+)", package)
+    if not version or int(version.group(1)) <= 1:
+        raise RuntimeError("Installed version did not advance")
+    adb("shell", "am", "start", "-n", PACKAGE + "/com.appshub.bettbox.MainActivity")
+    tap(wait_for("upgraded", r"^Profiles\b", timeout=150))
+    wait_for("retained", "TV6 Kitchen", timeout=90)
+    screenshot("retained")
+    print("Universal APK upgraded 1.0.0 and retained its subscription")
+
+
 def start_vpn():
     tap(wait_for("navigation", r"^Home\b"))
     tap(wait_for("switch", r"^Disabled\b"))
@@ -158,4 +178,6 @@ if __name__ == "__main__":
         check_update()
     else:
         import_profile()
+        if os.environ.get("TV6_TEST") == "upgrade":
+            upgrade()
         start_vpn()
