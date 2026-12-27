@@ -130,8 +130,10 @@ void main() {
                 ),
                 home: Scaffold(
                   body: Builder(
-                    builder: (context) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // Capture both boundaries at the same screen origin so
+                    // fractional text scales use the same raster coordinates.
+                    builder: (context) => Stack(
+                      alignment: Alignment.topLeft,
                       children: [
                         RepaintBoundary(
                           key: referenceKey,
@@ -180,13 +182,21 @@ void main() {
               expect(candidateImage.height, referenceImage.height);
               var different = 0;
               var maxDelta = 0;
+              var peak = 0;
               for (var i = 0; i < reference.lengthInBytes; i++) {
                 final delta = (reference.getUint8(i) - candidate.getUint8(i))
                     .abs();
                 if (delta > 0) different++;
-                if (delta > maxDelta) maxDelta = delta;
+                if (delta > maxDelta) {
+                  maxDelta = delta;
+                  peak = i ~/ 4;
+                }
               }
-              expect(maxDelta, lessThanOrEqualTo(10));
+              final location = (peak % referenceImage.width, peak ~/ referenceImage.width);
+              referenceImage.dispose();
+              candidateImage.dispose();
+              expect(maxDelta, lessThanOrEqualTo(10),
+                  reason: 'Peak at $location, $different different channels');
               expect(different, lessThan(2000));
             });
           },

@@ -42,6 +42,8 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           dart run build_runner build
+          dart setup.dart assets
+          test -s assets/data/BundleMRS.7z
       - name: Build the editor library for Flutter tests
         working-directory: plugins/code_forge/rust
         run: cargo build --release --locked

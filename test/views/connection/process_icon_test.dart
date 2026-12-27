@@ -69,10 +69,16 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.byIcon(Icons.settings_suggest_outlined), findsOneWidget);
+    // Linux indexes desktop entries in an isolate, outside the fake clock.
+    // Let it finish and pump the FutureBuilder through its completed frame.
+    final fallback = find.byIcon(Icons.settings_suggest_outlined);
+    for (var attempt = 0; attempt < 100 && fallback.evaluate().isEmpty; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(fallback, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   }, skip: !system.isDesktop);
 }
