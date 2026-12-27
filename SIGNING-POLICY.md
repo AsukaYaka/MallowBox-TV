@@ -13,6 +13,6 @@ MallowBox TV 的 Android 应用 ID 为 `io.github.asukayaka.mallowbox.tv`。正�
 ## 签名与更新
 
 - [Actions 构建](.github/workflows/android6-tv.yml)将编译与签名分开。签名任务使用仓库 Secrets 中的 `MALLOWBOX_TV_KEYSTORE` 和 `MALLOWBOX_TV_STORE_PASSWORD`，验证 Android 6 所需的 v1 及 v2 签名。密钥和密码应另存于安全备份，禁止提交至仓库。
-- 签名任务从 APK 提取版本和包名，对含仓库、包名、版本、文件名、大小和 SHA-256 的 UTF-8 清单使用 SHA256withRSA 签名。[发布任务](.github/workflows/tv6-publish.yml)再次核对签名、证书指纹、测试结果和版本号。
+- 签名任务从 APK 提取版本和包名，使用 SHA256withRSA 为 UTF-8 清单签名。1.0.1 正式版清单包含仓库、包名、版本、构建号和三个 APK 的文件名、大小与 SHA-256。顶层 APK 字段保留给 ARMv7，ARM64 和通用包分别存放在 `arm64` 和 `universal` 中。[发布任务](.github/workflows/tv6-publish.yml)再次核对签名、证书指纹、测试结果和版本号。
 - 电视从已安装应用读取发布证书，验证清单后才使用其中的版本信息。安装包地址固定在本仓库，下载和安装前均检查大小与 SHA-256。Android 最终确认应用签名和升级权限。
 - 检查更新和获取 APK 均使用公开下载地址。电视无需 GitHub Token，订阅地址也不会随版本检查发送。

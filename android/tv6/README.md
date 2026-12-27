@@ -2,7 +2,7 @@
 
 [返回首页](../../README.md) · [正式版下载](https://github.com/AsukaYaka/MallowBox-TV/releases/latest) · [构建记录](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml)
 
-[1.0.1-pre.1 审查记录与测试结果](REVIEW-1.0.1-pre.1.md)
+[1.0.1 正式版审查与测试](REVIEW-1.0.1.md) · [1.0.1-pre.1 审查记录与测试结果](REVIEW-1.0.1-pre.1.md)
 
 ## 选包与安装
 
@@ -38,10 +38,10 @@
 
 ## 维护与发布
 
-1. 只在 `android6-tv` 分支维护电视版。发布新版本时递增 `pubspec.yaml` 中的版本名与构建号。例如 `1.0.0+1` → `1.0.1-pre.1+2` → `1.0.1+3`。每个预发布版也占一个构建号。
+1. 只在 `android6-tv` 分支维护电视版。发布新版本时递增 `pubspec.yaml` 中的版本名与构建号。例如 `1.0.0+1` → `1.0.1-pre.1+2` → … → `1.0.1-pre.3+4` → `1.0.1+5`。每个预发布版也占一个构建号。
 2. 推送应用修改后，[构建工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml) 在 GitHub Actions 上运行更新单元测试、构建、验证 ABI 与版本、签名，并在 Android TV API 23 ARMv7 模拟器上测试。文档修改不会触发构建。签名使用 [MallowBox TV 独立证书](../../SIGNING-POLICY.md)。
 3. 在 [发布工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-publish.yml) 输入通过测试的构建运行 ID。工作流检查来源、证书指纹和签名清单，将三个已签名的 APK、`tv-update.json` 和 `sha256sums.txt` 一起发布到对应提交的 `tv-v版本号` 标签。
-4. [复测工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-test.yml) 使用已有签名包。选择 `tv` 和 `subscription` 可重测含示例 Token 的订阅导入与 VPN。正式版上线后选择 `tv` 和 `update` 可通过电视界面验证线上更新清单。两种测试都无需私人订阅。
+4. [复测工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-test.yml) 使用已有签名包。选择 `tv` 和 `subscription` 可重测含示例 Token 的订阅导入与 VPN。选择 `tv` 和 `upgrade` 会先校验并安装 1.0.0，导入测试订阅，再用通用包覆盖升级并检查订阅与 VPN。正式版上线后选择 `tv` 和 `update` 可通过电视界面验证线上更新清单。这些测试都无需私人订阅。
 
 版本名以 `-pre.数字` 结尾时，构建会显示预览标记，发布工作流自动选择 GitHub Pre-release，保留原有正式版下载入口。预发布版需手动安装，应用内只提示构建号更高的正式版。预发布版与正式版共用包名和证书，安装前请备份配置，降级可能需要卸载。
 

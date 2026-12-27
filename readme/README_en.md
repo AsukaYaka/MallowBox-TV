@@ -1,15 +1,15 @@
 # MallowBox TV
 
-[Download the ARMv7 APK](https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-armeabi-v7a.apk) · [Releases and checksums](https://github.com/AsukaYaka/MallowBox-TV/releases/latest) · [简体中文](../README.md)
+[Download the universal ARM APK](https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-universal.apk) · [Releases and checksums](https://github.com/AsukaYaka/MallowBox-TV/releases/latest) · [简体中文](../README.md)
 
-MallowBox TV is an independent [Bettbox](https://github.com/appshubcc/Bettbox) fork for Android 6.0 and 6.0.1 TVs. Use **armeabi-v7a** if your ARMv8 processor runs a 32-bit Android system that supports this ABI. Transfer the APK to the TV by USB or LAN and open it with a file manager.
+MallowBox TV is an independent [Bettbox](https://github.com/appshubcc/Bettbox) fork for Android 6.0 and 6.0.1 TVs. Use **armeabi-v7a** for 32-bit ARM Android, **arm64-v8a** for 64-bit ARM Android, or **universal** if unsure. Transfer the APK to the TV by USB or LAN and open it with a file manager.
 
 ## Changes from Bettbox
 
-- Upstream targets several platforms and requires Android 7 or newer. This fork ships a 32-bit ARM TV APK with an API 23 Flutter embedding backport and Android 6 signing support.
+- Upstream targets several platforms and requires Android 7 or newer. This fork ships 32-bit, 64-bit and universal ARM TV APKs with an API 23 Flutter embedding backport and Android 6 signing support.
 - TV mode is always on. Each QR import session uses a temporary address, accepts an optional profile name and hides the subscription URL on the success screen.
 - The Android ID is `io.github.asukayaka.mallowbox.tv`. Releases use their own signing certificate and version sequence starting with 1.0.0. Bettbox and Bettbox TV 6 can stay installed. Import your profile again in MallowBox TV.
-- Updates come from this repository through two mirrors with GitHub as fallback. The TV verifies the release metadata against the installed certificate and checks the file size and SHA-256 before installation. No GitHub token is needed.
+- The TV checks two mirrors and GitHub in parallel for the newest signed release matching its architecture. APK downloads try each mirror before GitHub. The TV verifies the release metadata against the installed certificate and checks the file size and SHA-256 before installation. No GitHub token is needed.
 
 ## Import and connect
 

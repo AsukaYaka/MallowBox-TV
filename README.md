@@ -28,13 +28,13 @@
 
 ## 我的电视该装哪个包？
 
-从 `1.0.1-pre.3` 起，请按电视的 **Android 系统** 选包。旧版只提供 ARMv7 包。
+正式版 `1.0.1` 提供三种安装包，请按电视的 **Android 系统** 选包。升级前建议备份配置。
 
 | 系统 | 安装包 |
 | --- | --- |
-| 不确定是 32 位还是 64 位 ARM | `MallowBox-TV-universal.apk`，含两种 ARM 架构 |
-| 64 位 ARM | `MallowBox-TV-arm64-v8a.apk` |
-| 32 位 ARM，包括搭载 ARMv8-A 芯片的 32 位系统 | `MallowBox-TV-armeabi-v7a.apk` |
+| 不确定是 32 位还是 64 位 ARM | [`MallowBox-TV-universal.apk`](https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-universal.apk)，含两种 ARM 架构 |
+| 64 位 ARM | [`MallowBox-TV-arm64-v8a.apk`](https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-arm64-v8a.apk) |
+| 32 位 ARM，包括搭载 ARMv8-A 芯片的 32 位系统 | [`MallowBox-TV-armeabi-v7a.apk`](https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-armeabi-v7a.apk) |
 
 1. 在手机或电脑上下载 APK，用 U 盘或局域网传到电视，用文件管理器打开并按系统提示安装。
 2. 电视桌面显示 **MallowBox TV**。首次启动请阅读使用声明。
@@ -53,7 +53,7 @@
 
 打开 **更多 → 检查更新**，也可从 **更多 → 关于** 检查。启动时的检查和自动下载可在 **更多 → 应用程序 → 自动更新** 中调整。下载完成后由你确认安装。
 
-电视先尝试 `gh-proxy.com` 和 `gh-proxy.org`，失败再直连本仓库的 GitHub Releases。**检查和下载更新均无需 GitHub 账号或 Token**。镜像只接收公开的版本清单和 APK 请求。电视使用已安装应用的签名证书验证清单，再核对 APK 大小和 SHA-256。更新与订阅刷新是两个独立操作。
+从 1.0.1 正式版起，电视同时向 `gh-proxy.com`、`gh-proxy.org` 和 GitHub Releases 查询清单，选择签名有效且适配当前架构的最高构建号。下载 APK 时依次尝试两个镜像和 GitHub。**检查和下载更新均无需 GitHub 账号或 Token**。镜像只接收公开的版本清单和 APK 请求。电视使用已安装应用的签名证书验证清单，再核对 APK 大小和 SHA-256。更新与订阅刷新是两个独立操作。
 
 ## 与上游 Bettbox 的差异
 
@@ -69,4 +69,4 @@
 
 [GitHub Actions](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml) 负责构建、签名和 Android TV 6.0 ARMv7 模拟器测试。测试使用临时订阅和直连规则，检查导入、系统 VPN 授权和隧道状态。具体电视固件可能限制 APK 安装或 VPN 服务。
 
-感谢 [Bettbox](https://github.com/appshubcc/Bettbox)、[FlClash](https://github.com/chen08209/FlClash)、[Mihomo](https://github.com/MetaCubeX/mihomo) 及其贡献者。上游代码及衍生部分保留原有版权与 [GPL-3.0 许可](LICENSE)；本仓库维护者新增的原创修改与内容采用 [MITNC-1.1](LICENSE-MITNC)（[MIT + No Capture](https://github.com/the-shop/mitnc)）许可证。[签名说明](SIGNING-POLICY.md) · [构建和发布流程](android/tv6/README.md#维护与发布)
+感谢 [Bettbox](https://github.com/appshubcc/Bettbox)、[FlClash](https://github.com/chen08209/FlClash)、[Mihomo](https://github.com/MetaCubeX/mihomo) 及其贡献者。上游代码及衍生部分保留原有版权与 [GPL-3.0 许可](LICENSE)；本仓库维护者新增的原创修改与内容采用 [MITNC-1.1](LICENSE-MITNC)（[MIT + No Capture](https://github.com/the-shop/mitnc)）许可证。[1.0.1 审查与测试](android/tv6/REVIEW-1.0.1.md) · [签名说明](SIGNING-POLICY.md) · [构建和发布流程](android/tv6/README.md#维护与发布)
