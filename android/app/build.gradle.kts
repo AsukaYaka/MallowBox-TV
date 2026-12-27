@@ -72,6 +72,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (tv6) {
+                // Some AARs also ship x86 helpers without a matching TV engine.
+                excludes.addAll(listOf("lib/x86/**", "lib/x86_64/**"))
+            }
         }
     }
 

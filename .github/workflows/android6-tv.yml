@@ -57,14 +57,14 @@ jobs:
           echo "sdk=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
           echo "rust=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - name: Cache Android toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ${{ steps.tools.outputs.sdk }}/ndk/${{ env.NDK }}
             ${{ steps.tools.outputs.sdk }}/cmake/3.22.1
           key: tv6-${{ runner.os }}-${{ runner.arch }}-ndk-${{ env.NDK }}-cmake-3.22.1
       - name: Cache Cargo downloads and Android build dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -99,7 +99,7 @@ jobs:
           # This suite toggles TV mode and also checks the non-TV baseline.
           flutter test --no-pub test/pages/toolbox_tv_test.dart test/widgets/chip_test.dart
       - name: Cache the two Android Lite cores
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             libclash/android
