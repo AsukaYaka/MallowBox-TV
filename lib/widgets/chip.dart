@@ -173,7 +173,15 @@ class _ActionChipState extends State<_ActionChip> {
     );
     final avatar = widget.avatar;
     final Widget content = avatar == null
-        ? label
+        // Match ActionChip in a short, fixed-height row. Measure the full
+        // line before constraining the outer box, so scaled glyphs can use
+        // the bottom padding instead of being clipped by the text painter.
+        ? OverflowBox(
+            fit: OverflowBoxFit.deferToChild,
+            alignment: Alignment.topCenter,
+            maxHeight: double.infinity,
+            child: label,
+          )
         : IntrinsicHeight(
             child: Row(
               mainAxisSize: MainAxisSize.min,

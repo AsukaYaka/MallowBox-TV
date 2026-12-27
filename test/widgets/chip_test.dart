@@ -99,7 +99,7 @@ Future<(ui.Image, ByteData)> _capture(WidgetTester tester, Key key) async {
 void main() {
   for (final brightness in Brightness.values) {
     for (final density in [VisualDensity.standard, VisualDensity.compact]) {
-      for (final scale in [1.0, 1.3]) {
+      for (final scale in [1.0, 1.2, 1.3]) {
         testWidgets(
           '轻量 action chip 与 ActionChip 外观一致 $brightness $density x$scale',
           (tester) async {
@@ -192,11 +192,17 @@ void main() {
                   peak = i ~/ 4;
                 }
               }
-              final location = (peak % referenceImage.width, peak ~/ referenceImage.width);
+              final location = (
+                peak % referenceImage.width,
+                peak ~/ referenceImage.width,
+              );
               referenceImage.dispose();
               candidateImage.dispose();
-              expect(maxDelta, lessThanOrEqualTo(10),
-                  reason: 'Peak at $location, $different different channels');
+              expect(
+                maxDelta,
+                lessThanOrEqualTo(10),
+                reason: 'Peak at $location, $different different channels',
+              );
               expect(different, lessThan(2000));
             });
           },

@@ -66,7 +66,7 @@ jobs:
             test/common/tv_update_test.dart test/common/profile_recovery_test.dart \
             test/common/request_encoding_test.dart test/pages/home_tv_test.dart
           # This suite toggles TV mode and also checks the non-TV baseline.
-          flutter test --no-pub test/pages/toolbox_tv_test.dart
+          flutter test --no-pub test/pages/toolbox_tv_test.dart test/widgets/chip_test.dart
       - name: Build the Lite core and bundled rules
         run: |
           dart setup.dart android --arch arm --out core-only
