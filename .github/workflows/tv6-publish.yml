@@ -143,5 +143,14 @@ jobs:
           APK SHA-256 · $APK_V8 $(sha256sum "$APK_V8" | cut -d' ' -f1)
           APK SHA-256 · $APK_UNIVERSAL $(sha256sum "$APK_UNIVERSAL" | cut -d' ' -f1)
           EOF
-          gh release create "tv-v$VERSION" "$APK_V7" "$APK_V8" "$APK_UNIVERSAL" tv-update.json sha256sums.txt \
-            --target "$COMMIT" --title "MallowBox TV $VERSION" "${flags[@]}" --notes-file notes.md
+          tag="tv-v$VERSION"
+          target=(--target "$COMMIT")
+          # A build can predate workflow-only changes. For an existing tag
+          # compare its resolved commit and leave the tag untouched.
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent; then
+            actual=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)
+            [[ "$actual" == "$COMMIT" ]] || { echo "$tag is not the tested commit"; exit 1; }
+            target=(--verify-tag)
+          fi
+          gh release create "$tag" "$APK_V7" "$APK_V8" "$APK_UNIVERSAL" tv-update.json sha256sums.txt \
+            "${target[@]}" --title "MallowBox TV $VERSION" "${flags[@]}" --notes-file notes.md
