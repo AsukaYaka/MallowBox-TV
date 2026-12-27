@@ -6,7 +6,7 @@ import 'package:bett_box/common/system.dart';
 import 'package:bett_box/state.dart';
 
 class BettboxHttpOverrides extends HttpOverrides {
-  static List<Uint8List> _tvTrustedRoots = const [];
+  static SecurityContext? _tvContext;
 
   static Future<void> loadTvTrustedRoots() async {
     if (!system.isAndroid) return;
@@ -17,35 +17,37 @@ class BettboxHttpOverrides extends HttpOverrides {
         data.lengthInBytes,
       );
       final pem = String.fromCharCodes(bytes);
-      _tvTrustedRoots = [
-        for (final part in pem.split('-----END CERTIFICATE-----'))
-          if (part.contains('-----BEGIN CERTIFICATE-----'))
-            Uint8List.fromList(
-              ('$part-----END CERTIFICATE-----\n').codeUnits,
-            ),
-      ];
+      final context = SecurityContext(withTrustedRoots: true);
+      var accepted = 0;
+      var rejected = 0;
+      for (final part in pem.split('-----END CERTIFICATE-----')) {
+        final start = part.indexOf('-----BEGIN CERTIFICATE-----');
+        if (start < 0) continue;
+        final root = '${part.substring(start)}-----END CERTIFICATE-----\n';
+        try {
+          context.setTrustedCertificatesBytes(
+            Uint8List.fromList(root.codeUnits),
+          );
+          accepted++;
+        } on TlsException {
+          // Some system stores already contain individual bundled roots.
+          rejected++;
+        }
+      }
+      if (accepted > 0) _tvContext = context;
+      if (rejected > 0 || accepted == 0) {
+        commonPrint.warn(
+          'Bundled CA roots: $accepted added, $rejected rejected',
+          module: 'HTTP',
+        );
+      }
     } catch (error) {
       commonPrint.warn('Bundled CA roots unavailable: $error', module: 'HTTP');
     }
   }
 
-  static SecurityContext? _securityContext() {
-    final roots = _tvTrustedRoots;
-    if (roots.isEmpty) return null;
-    try {
-      final context = SecurityContext(withTrustedRoots: true);
-      for (final root in roots) {
-        context.setTrustedCertificatesBytes(root);
-      }
-      return context;
-    } catch (error) {
-      commonPrint.warn('Bundled CA roots rejected: $error', module: 'HTTP');
-      return null;
-    }
-  }
-
   static HttpClient createTrustedClient() =>
-      HttpClient(context: _securityContext());
+      HttpClient(context: _tvContext);
 
   static bool _isLoopback(String host) {
     if (host.isEmpty || host.toLowerCase() == 'localhost') return true;
@@ -64,7 +66,7 @@ class BettboxHttpOverrides extends HttpOverrides {
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    final client = super.createHttpClient(context ?? _securityContext());
+    final client = super.createHttpClient(context ?? _tvContext);
     client.findProxy = handleFindProxy;
     return client;
   }

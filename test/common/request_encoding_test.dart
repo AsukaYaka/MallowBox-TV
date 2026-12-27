@@ -107,6 +107,28 @@ void main() {
   });
 
   if (AppIdentity.isTv6) {
+    test('TV rejects empty responses and partial content', () async {
+      final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => source.close(force: true));
+      source.listen((request) async {
+        final status = int.parse(request.uri.pathSegments.last);
+        request.response.statusCode = status;
+        if (status == 206) request.response.write(_content);
+        await request.response.close();
+      });
+      final dir = await Directory.systemTemp.createTemp('profile-partial-');
+      addTearDown(() => dir.delete(recursive: true));
+      for (final status in [200, 204, 206]) {
+        await expectLater(
+          request.fetchProfileSource(
+            'http://127.0.0.1:${source.port}/$status',
+            '${dir.path}/profile.download',
+          ),
+          throwsFormatException,
+        );
+      }
+    });
+
     test('oversized TV profile is rejected before writing to disk', () async {
       final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => source.close(force: true));

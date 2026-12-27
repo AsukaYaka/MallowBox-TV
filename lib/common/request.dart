@@ -323,6 +323,9 @@ class Request {
           receiveTimeout: const Duration(seconds: 30),
         ),
       );
+      if (response.statusCode != HttpStatus.ok) {
+        throw const FormatException('Expected a complete profile response');
+      }
       final body = response.data!;
       const tooLarge = FormatException('Profile download exceeds 64 MiB');
       if (body.contentLength > _maxDecompressedBytes) throw tooLarge;
@@ -338,6 +341,10 @@ class Request {
         );
       } finally {
         await sink.close();
+      }
+      if (received == 0 ||
+          (body.contentLength > 0 && received != body.contentLength)) {
+        throw const FormatException('Empty or incomplete profile download');
       }
       return response;
     } finally {

@@ -87,6 +87,9 @@ Future<void> _coldStart() async {
   globalState.isService = true;
   WidgetsFlutterBinding.ensureInitialized();
   try {
+    if (AppIdentity.isTv6) {
+      await BettboxHttpOverrides.loadTvTrustedRoots();
+    }
     await globalState.init();
     await ClashCore.initGeo();
     await clashCore.clashInterface.init(

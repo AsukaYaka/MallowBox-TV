@@ -90,7 +90,7 @@ void main() {
     };
     final dual = feed({'arm64': arm64});
     final release = await TvRelease.check(
-      sources([feed(), dual], []), 1, verify, arm64: true,
+      sources([feed(), dual, feed()], []), 1, verify, arm64: true,
     );
     expect(release?.asset, 'download/tv-v1.1.0/MallowBox-TV-arm64-v8a.apk');
     expect(release?.size, 42);
@@ -116,9 +116,18 @@ void main() {
 
   test('a cached current build does not hide a newer release', () async {
     final urls = <Uri>[];
-    final dio = sources([feed(), feed({'build': 3, 'version': '1.1.1'})], urls);
+    final dio = sources([feed(), feed({'build': 3, 'version': '1.1.1'}), '<html>'], urls);
     expect((await TvRelease.check(dio, 2, verify))?.build, 3);
-    expect(urls, hasLength(2));
+    expect(urls, hasLength(3));
+  });
+
+  test('an intermediate mirror release does not hide the latest build', () async {
+    final dio = sources([
+      feed(),
+      feed({'build': 5, 'version': '1.1.3'}),
+      feed({'build': 3, 'version': '1.1.1'}),
+    ], []);
+    expect((await TvRelease.check(dio, 1, verify))?.build, 5);
   });
 
   test('a preview newer than stable has no update, even with a bad mirror', () async {

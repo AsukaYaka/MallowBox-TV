@@ -64,6 +64,40 @@ Future<bool> _isStaleRestoreLeftover(
   return hasChild || (await entity.stat()).modified.isBefore(expire);
 }
 
+// Both directories are under the app data directory. Keep the old tree
+// outside restore/ so staging cleanup cannot remove the rollback copy.
+void recoverProfileSwap(String profilesPath) {
+  final previous = Directory('$profilesPath.previous');
+  if (previous.existsSync() && !Directory(profilesPath).existsSync()) {
+    previous.renameSync(profilesPath);
+  }
+}
+
+Future<void> replaceProfileDirectory(
+  Directory staged,
+  String profilesPath,
+) async {
+  recoverProfileSwap(profilesPath);
+  final previous = Directory('$profilesPath.previous');
+  if (await previous.exists()) await previous.delete(recursive: true);
+
+  // No asynchronous work between the two renames. No profile data needs
+  // to be copied after the original tree has been moved aside.
+  final live = Directory(profilesPath);
+  if (live.existsSync()) live.renameSync(previous.path);
+  try {
+    staged.renameSync(profilesPath);
+  } catch (_) {
+    recoverProfileSwap(profilesPath);
+    rethrow;
+  }
+  try {
+    if (await previous.exists()) await previous.delete(recursive: true);
+  } on FileSystemException {
+    // Committed successfully. Retry removing leftovers on the next restore.
+  }
+}
+
 Future<void> restoreBackupFiles(
   Iterable<ArchiveFile> profiles,
   String homeDirPath, {

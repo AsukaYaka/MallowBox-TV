@@ -66,6 +66,47 @@ void main() {
     });
   });
 
+  group('replaceProfileDirectory', () {
+    late Directory live;
+    late File old;
+
+    setUp(() async {
+      live = await Directory(join(homeDir.path, 'profiles')).create();
+      old = await File(join(live.path, 'old.yaml')).writeAsString('original');
+    });
+
+    test('commits profiles and provider files together', () async {
+      final staging = await createRestoreStaging(homeDir.path);
+      await restoreBackupFiles([
+        ArchiveFile.bytes('profiles/new.yaml', utf8.encode('new')),
+        ArchiveFile.bytes('profiles/providers/new/data.json', utf8.encode('{}')),
+      ], staging.path);
+      await replaceProfileDirectory(
+        Directory(join(staging.path, 'profiles')),
+        live.path,
+      );
+      expect(old.existsSync(), isFalse);
+      expect(File(join(live.path, 'new.yaml')).readAsStringSync(), 'new');
+      expect(File(join(live.path, 'providers/new/data.json')).existsSync(), isTrue);
+      expect(Directory('${live.path}.previous').existsSync(), isFalse);
+    });
+
+    test('failed second rename restores the original tree', () async {
+      await expectLater(
+        replaceProfileDirectory(Directory(join(homeDir.path, 'missing')), live.path),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(old.readAsStringSync(), 'original');
+    });
+
+    test('startup repairs an interruption between renames only once', () async {
+      await live.rename('${live.path}.previous');
+      recoverProfileSwap(live.path);
+      recoverProfileSwap(live.path);
+      expect(old.readAsStringSync(), 'original');
+    });
+  });
+
   group('restoreBackupFiles', () {
     test('restores entries with backslash separators', () async {
       final content = utf8.encode('proxies: []');

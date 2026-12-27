@@ -174,10 +174,6 @@ extension AppControllerRecovery on AppController {
               item.name.endsWith('.json') && item.name != '.bettbox_marker',
         )
         .toList();
-    final profileFiles = archive.files.where(
-      (item) => !item.name.endsWith('.json') && item.name != '.bettbox_marker',
-    );
-
     // Find config.json
     final configIndex = configs.indexWhere(
       (config) =>
@@ -224,7 +220,7 @@ extension AppControllerRecovery on AppController {
 
     final profiles = await _restoreArchiveProfiles(
       tempConfig.profiles,
-      profileFiles,
+      archive.files,
       homeDirPath,
       recovery: recovery,
     );
@@ -318,6 +314,9 @@ extension AppControllerRecovery on AppController {
       if (!name.contains('/providers/') &&
           (name.endsWith('.yaml') || name.endsWith('.yml'))) {
         fileMap[basenameWithoutExtension(name)] = file;
+      } else if (!name.startsWith('profiles/providers/') ||
+          name.split('/').any((part) => part == '..' || part == '.')) {
+        continue;
       } else if (recovery == null) {
         otherFiles.add(file);
       } else if (recovery.providerFile(file, name) case final entry?) {
@@ -326,13 +325,22 @@ extension AppControllerRecovery on AppController {
     }
     final staging = await createRestoreStaging(homeDirPath);
     try {
+      final stagedDir = await Directory(
+        join(staging.path, profilesDirectoryName),
+      ).create();
       final staged = <String, String>{};
       final failures = <String, String>{};
       for (final profile in profiles) {
+        if (profile.id.isEmpty ||
+            profile.id.contains(RegExp(r'[/\\:]')) ||
+            profile.id == '.' ||
+            profile.id == '..') {
+          throw const FormatException('Invalid backup profile ID');
+        }
         for (final id in recovery?.sourceIds(profile.id) ?? [profile.id]) {
           final file = fileMap[id];
           if (file == null) continue;
-          final path = join(staging.path, '${profile.id}.yaml');
+          final path = join(stagedDir.path, '${profile.id}.yaml');
           try {
             await profile.saveFile(file.content, output: path);
             staged[profile.id] = path;
@@ -346,6 +354,14 @@ extension AppControllerRecovery on AppController {
           }
           break;
         }
+        if (!staged.containsKey(profile.id) &&
+            profile.url.isEmpty &&
+            profile.bundle == null) {
+          failures.putIfAbsent(
+            profile.id,
+            () => '${profile.label ?? profile.id}\nMissing YAML file',
+          );
+        }
       }
       if (failures.isNotEmpty && !await _confirmSkipProfiles(failures.values)) {
         return null;
@@ -354,11 +370,16 @@ extension AppControllerRecovery on AppController {
           _ref.read(appSettingProvider).recoveryStrategy ==
           RecoveryStrategy.override;
       if (override) {
-        await _cleanProfilesDirForOverride();
-      }
-      await restoreBackupFiles(otherFiles, homeDirPath, overwrite: override);
-      for (final MapEntry(:key, :value) in staged.entries) {
-        await File(value).copy(await appPath.getProfilePath(key));
+        if (profiles.isNotEmpty && failures.length == profiles.length) {
+          throw const FormatException('No valid profiles in backup');
+        }
+        await restoreBackupFiles(otherFiles, staging.path);
+        await replaceProfileDirectory(stagedDir, await appPath.profilesPath);
+      } else {
+        await restoreBackupFiles(otherFiles, homeDirPath, overwrite: false);
+        for (final MapEntry(:key, :value) in staged.entries) {
+          await File(value).rename(await appPath.getProfilePath(key));
+        }
       }
       return [
         for (final profile in profiles)
@@ -368,27 +389,6 @@ extension AppControllerRecovery on AppController {
       try {
         await staging.delete(recursive: true);
       } catch (_) {}
-    }
-  }
-
-  Future<void> _cleanProfilesDirForOverride() async {
-    try {
-      final profilesDirPath = await appPath.profilesPath;
-      final dir = Directory(profilesDirPath);
-      if (await dir.exists()) {
-        await for (final entity in dir.list(followLinks: false)) {
-          try {
-            await entity.delete(recursive: true);
-          } catch (e) {
-            commonPrint.warn(
-              'Delete profile file failed: $e',
-              module: 'Backup',
-            );
-          }
-        }
-      }
-    } catch (e) {
-      commonPrint.warn('Clean profiles dir failed: $e', module: 'Backup');
     }
   }
 

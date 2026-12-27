@@ -25,6 +25,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'common/archive.dart' show recoverProfileSwap;
 import 'common/common.dart';
 import 'controller.dart';
 export 'controller.dart';
@@ -240,6 +241,7 @@ class GlobalState {
   }
 
   Future<void> init({bool deferBackup = false}) async {
+    recoverProfileSwap(await appPath.profilesPath);
     final (_, _, _, loadedConfig) = await (
       PackageInfo.fromPlatform().then((value) => packageInfo = value),
       system.isAndroid

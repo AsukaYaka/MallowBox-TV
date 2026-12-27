@@ -194,3 +194,23 @@ func TestImportProfileDecryptsAndDecompresses(t *testing.T) {
 		t.Fatalf("undecryptable content = %q", data)
 	}
 }
+
+func TestImportRejectsEmptyAndInvalidUpdates(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "current.yaml")
+	original := []byte("mode: rule\n")
+	if err := os.WriteFile(output, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	params := ImportProfileParams{Output: output, Validate: true, Decompress: true}
+	for _, data := range [][]byte{
+		nil, []byte("\xef\xbb\xbf \t\r\n"), compress(t, "gzip", nil),
+		[]byte("proxies: ["), []byte("proxies:\n  - {name: bad, type: invalid}\n"),
+	} {
+		if message := importProfileForTest(t, params, data); message == "" {
+			t.Fatalf("invalid update accepted: %q", data)
+		}
+		if got, err := os.ReadFile(output); err != nil || !bytes.Equal(got, original) {
+			t.Fatalf("original profile changed: %q (%v)", got, err)
+		}
+	}
+}

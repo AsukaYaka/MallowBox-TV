@@ -247,7 +247,11 @@ extension AppControllerProfiles on AppController {
     for (final profile in _ref.read(profilesProvider)) {
       if (!_isProfileUpdateNeeded(profile)) continue;
       try {
-        await updateProfile(profile, validate: false, applyUnchanged: false);
+        await updateProfile(
+          profile,
+          validate: AppIdentity.isTv6,
+          applyUnchanged: false,
+        );
       } catch (_) {}
     }
   }
@@ -261,7 +265,11 @@ extension AppControllerProfiles on AppController {
     if (profilesToUpdate.isNotEmpty) {
       for (final profile in profilesToUpdate) {
         try {
-          await updateProfile(profile, validate: false, applyUnchanged: false);
+          await updateProfile(
+            profile,
+            validate: AppIdentity.isTv6,
+            applyUnchanged: false,
+          );
         } catch (_) {}
         if (profilesToUpdate.length > 1) {
           await Future.delayed(const Duration(seconds: 2));

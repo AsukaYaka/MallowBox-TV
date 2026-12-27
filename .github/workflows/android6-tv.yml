@@ -94,7 +94,7 @@ jobs:
       - name: Test updates, profile handling and TV remote navigation
         run: |
           flutter test --no-pub --dart-define=BETTBOX_TV6=true \
-            test/common/tv_update_test.dart test/common/profile_recovery_test.dart \
+            test/common/tv_update_test.dart test/common/profile_recovery_test.dart test/common/archive_test.dart \
             test/common/request_encoding_test.dart test/pages/home_tv_test.dart
           # This suite toggles TV mode and also checks the non-TV baseline.
           flutter test --no-pub test/pages/toolbox_tv_test.dart test/widgets/chip_test.dart
@@ -107,12 +107,21 @@ jobs:
           key: tv6-lite-${{ steps.tools.outputs.go }}-${{ env.NDK }}-${{ hashFiles('core/**', 'setup.dart', '.github/workflows/android6-tv.yml') }}
       - name: Build the Lite core and bundled rules
         run: |
+          # Identify the vendored source, independent of the latest upstream tag.
+          tree=$(git rev-parse HEAD:core/Clash.Meta)
+          export CORE_VERSION="tv-${tree:0:12}"
           dart setup.dart android --arch arm --out core-only --ensure
           dart setup.dart android --arch arm64 --out core-only --ensure
           test -s libclash/android/armeabi-v7a/libmeta.so
           test -s libclash/android/armeabi-v7a/libmeta.h
           test -s libclash/android/arm64-v8a/libmeta.so
           test -s libclash/android/arm64-v8a/libmeta.h
+          {
+            echo "Mihomo tree: $tree"
+            echo '~~~'
+            sha256sum assets/data/{GeoSite.dat,geoip.metadb,ASN.mmdb,BundleMRS.7z} assets/certs/ca-certificates.crt lib/common/telegram_cidrs.dart libclash/android/*/libmeta.so
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Assemble TV release
         run: |
           channel=stable
@@ -187,6 +196,8 @@ jobs:
                          sha256=sums[apk.name])
           arm64 = pathlib.Path("signed") / os.environ["APK_V8"]
           payload["arm64"] = dict(apk=arm64.name, size=arm64.stat().st_size, sha256=sums[arm64.name])
+          universal = pathlib.Path("signed") / os.environ["APK_UNIVERSAL"]
+          payload["universal"] = dict(apk=universal.name, size=universal.stat().st_size, sha256=sums[universal.name])
           pathlib.Path("payload.json").write_text(json.dumps(payload, separators=(",", ":")))
           PYTHON
           openssl pkcs12 -in "$key" -passin env:STORE_PASSWORD -nodes -nocerts |

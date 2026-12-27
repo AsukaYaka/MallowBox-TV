@@ -98,10 +98,9 @@ class TvRelease {
     bool arm64 = false,
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 60000;
-    // A cached mirror can still report the installed build. A preview can
-    // also legitimately be ahead of every signed stable feed.
-    var verified = false;
-    for (final url in urls('$feed?t=$timestamp')) {
+    // A cached mirror may advertise an intermediate release. Compare all
+    // signed feeds within one timeout window, keeping APK downloads serial.
+    Future<TvRelease?> readFeed(String url) async {
       final token = CancelToken();
       final timer = Timer(const Duration(seconds: 10), token.cancel);
       try {
@@ -118,20 +117,27 @@ class TvRelease {
           bytes.addAll(chunk);
         }
         final result = await parse(utf8.decode(bytes), verify, arm64: arm64);
-        if (result.build > installedBuild) {
-          if (arm64 && result.filename != arm64Apk) continue;
-          return result;
+        if (arm64 &&
+            result.build > installedBuild &&
+            result.filename != arm64Apk) {
+          return null;
         }
-        verified = true;
+        return result;
       } catch (_) {
-        // Try the next source. Only verified metadata counts as a check.
+        return null;
       } finally {
         timer.cancel();
         token.cancel();
       }
     }
-    if (!verified) throw const FormatException('No valid TV release source');
-    return null;
+
+    final feeds = await Future.wait(urls('$feed?t=$timestamp').map(readFeed));
+    TvRelease? latest;
+    for (final release in feeds.nonNulls) {
+      if (latest == null || release.build > latest.build) latest = release;
+    }
+    if (latest == null) throw const FormatException('No valid TV release source');
+    return latest.build > installedBuild ? latest : null;
   }
 
   Future<bool> matches(File file) async {

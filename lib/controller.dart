@@ -36,6 +36,7 @@ import 'common/archive.dart'
         BackupPasswordException,
         createRestoreStaging,
         decodeBackupArchive,
+        replaceProfileDirectory,
         restoreBackupFiles;
 import 'common/common.dart';
 import 'common/dav_client.dart';

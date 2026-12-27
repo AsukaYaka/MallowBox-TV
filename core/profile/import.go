@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -337,10 +338,13 @@ func copyProfileFile(source, target string) error {
 }
 
 func commitTempProfile(temp, output string) error {
-	if err := os.Rename(temp, output); err == nil {
-		return nil
+	// The temporary file is a sibling. Never truncate a working Android
+	// profile to retry a failed rename as an in-place copy.
+	err := os.Rename(temp, output)
+	if err != nil && runtime.GOOS == "windows" {
+		return copyProfileFile(temp, output)
 	}
-	return copyProfileFile(temp, output)
+	return err
 }
 
 func ValidateContent(data []byte, ageSecretKey string) string {
@@ -423,6 +427,9 @@ func HandleImport(params *ImportProfileParams) string {
 		if decrypted := decryptProfile(data, params.AgeSecretKey); len(decrypted) > 0 {
 			data = decrypted
 		}
+	}
+	if len(bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))) == 0 {
+		return "empty profile"
 	}
 	data = patchYamlTabs(patchJsonSlashEscapes(data))
 	if existing, err := os.ReadFile(params.Output); err == nil && bytes.Equal(existing, data) {

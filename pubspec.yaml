@@ -1,7 +1,7 @@
 name: bett_box
-description: MallowBox TV for Android 6 ARMv7 televisions, based on Bettbox and Mihomo.
+description: MallowBox TV for Android 6 ARM televisions, based on Bettbox and Mihomo.
 publish_to: 'none'
-version: 1.0.1-pre.3+4
+version: 1.0.1+5
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
