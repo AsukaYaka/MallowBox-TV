@@ -7,6 +7,7 @@ import re
 import subprocess
 from threading import Event, Thread
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
@@ -107,17 +108,29 @@ def import_profile():
         html = response.read()
         if b"/api/upload" not in html or b"MallowBox TV" not in html:
             raise RuntimeError("TV import page unavailable")
+    # A rejected file must leave the same pairing page ready for retry.
+    empty = Request(page + "/api/upload", b'{"type":"file","content":"  "}',
+                    {"Content-Type": "application/json"})
+    try:
+        with urlopen(empty, timeout=20):
+            raise RuntimeError("TV accepted an empty profile")
+    except HTTPError as error:
+        if error.code != 400 or json.load(error).get("success") is not False:
+            raise
     with ThreadingHTTPServer(("127.0.0.1", 0), Subscription) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         # 10.0.2.2 is the emulator's alias for the runner's loopback address.
-        data = json.dumps({"url": f"http://10.0.2.2:{server.server_port}/subscription?token=tv6-fixture"}).encode()
+        data = json.dumps({
+            "url": f"http://10.0.2.2:{server.server_port}/subscription?token=tv6-fixture",
+            "name": "TV6 Kitchen",
+        }).encode()
         req = Request(page + "/api/upload", data, {"Content-Type": "application/json"})
         with urlopen(req, timeout=20) as response:
             if json.load(response).get("success") is not True:
                 raise RuntimeError("TV rejected the subscription URL")
         if not Subscription.downloaded.wait(60):
             raise RuntimeError("TV did not fetch the subscription")
-        wait_for("imported", "MarshmallowTV", timeout=120)
+        wait_for("imported", "TV6 Kitchen", timeout=120)
         screenshot("imported")
         server.shutdown()
 

@@ -7,11 +7,10 @@ on:
         type: string
         required: true
 
-# GitHub Actions on a fork has a read-only GITHUB_TOKEN. Provide a personal
-# access token with Contents: write as RELEASE_TOKEN to publish releases.
+# A repository with restricted workflow permissions can supply RELEASE_TOKEN.
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 concurrency: mallowbox-tv-publish
 
@@ -23,11 +22,10 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       APK: MallowBox-TV-armeabi-v7a.apk
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
     steps:
       - name: Require a successful build and TV emulator test
         env:
-          GH_TOKEN: ${{ env.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
@@ -58,6 +56,7 @@ jobs:
           "$tools/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" > verify.log
           grep -F 'Signer #1 certificate SHA-256 digest: 26bc68853c093411333179cc897b0b36615f973a5bdc8f190b5efc30397c2916' verify.log
           grep 'Verified using v1 scheme .*: true' verify.log
+          grep 'Verified using v2 scheme .*: true' verify.log
           unzip -p "$APK" 'META-INF/*.RSA' | openssl pkcs7 -inform DER -print_certs |
             openssl x509 -pubkey -noout > pub.pem
           jq -jr .payload tv-update.json > payload.json
@@ -67,7 +66,7 @@ jobs:
           jq -e --arg hash "$(sha256sum "$APK" | cut -d' ' -f1)" --argjson size "$(stat -c%s "$APK")" '
             .repository == env.GH_REPO and .package == "io.github.asukayaka.mallowbox.tv" and
             .apk == env.APK and .sha256 == $hash and .size == $size and
-            (.version | test("^[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}$")) and
+            (.version | test("^[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(-pre\\.[0-9]{1,5})?$")) and
             .build > 0 and .build <= 2100000000' payload.json
           version=$(jq -r .version payload.json)
           build=$(jq -r .build payload.json)
@@ -77,17 +76,25 @@ jobs:
           echo "BUILD=$build" >> "$GITHUB_ENV"
       - name: Publish this exact tested commit and signed files
         env:
-          GH_TOKEN: ${{ env.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/releases" > releases.json
-          if jq -e 'any(.[]; (.draft or .prerelease) | not)' releases.json > /dev/null; then
-            gh release download --pattern tv-update.json --dir previous
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --slurp > releases.json
+          previous_tag=$(jq -r '[.[][] | select(.draft == false and (.tag_name | startswith("tv-v")))]
+            | max_by(.published_at) | .tag_name // empty' releases.json)
+          if [[ -n "$previous_tag" ]]; then
+            gh release download "$previous_tag" --pattern tv-update.json --dir previous
             previous=$(jq -er '.payload | fromjson | .build' previous/tv-update.json)
             test "$BUILD" -gt "$previous"
           fi
-          cat > notes.md <<EOF
+          flags=(--latest)
+          if [[ "$VERSION" == *-pre.* ]]; then
+            flags=(--prerelease --latest=false)
+            echo '> **预发布测试版**，需手动安装。应用内更新只跟踪正式版。覆盖安装后，回退到较低构建号可能需要卸载，请先备份配置。' > notes.md
+            echo >> notes.md
+          fi
+          cat >> notes.md <<EOF
           **Android 6.0 / 6.0.1 TV · ARMv7 · 32 位** · 版本 $VERSION ($BUILD)
 
           下载 **$APK** 安装。ARMv8 处理器搭配 32 位安卓系统也选此包。
@@ -100,4 +107,4 @@ jobs:
           APK SHA-256 · $(sha256sum "$APK" | cut -d' ' -f1)
           EOF
           gh release create "tv-v$VERSION" "$APK" tv-update.json sha256sums.txt \
-            --target "$COMMIT" --title "MallowBox TV $VERSION" --latest --notes-file notes.md
+            --target "$COMMIT" --title "MallowBox TV $VERSION" "${flags[@]}" --notes-file notes.md

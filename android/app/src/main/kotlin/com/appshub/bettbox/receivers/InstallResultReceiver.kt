@@ -22,14 +22,21 @@ class InstallResultReceiver : BroadcastReceiver() {
             }
             return
         }
-        val confirm = if (Build.VERSION.SDK_INT >= 33) {
+        val confirm: Intent? = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_INTENT)
-        } ?: return
+        }
+        if (confirm == null) {
+            GlobalState.getCurrentAppPlugin()?.notifyInstallFailed()
+            return
+        }
         runCatching {
             context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { Log.e(TAG, "Start install confirm failed", it) }
+        }.onFailure {
+            Log.e(TAG, "Start install confirm failed", it)
+            GlobalState.getCurrentAppPlugin()?.notifyInstallFailed()
+        }
     }
 }

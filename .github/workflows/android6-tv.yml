@@ -59,8 +59,12 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           dart run build_runner build
-      - name: Test mirror fallback, version checks and APK integrity
-        run: flutter test --no-pub --dart-define=BETTBOX_TV6=true test/common/tv_update_test.dart
+      - name: Test updates, profile handling and TV remote navigation
+        run: |
+          flutter test --no-pub --dart-define=BETTBOX_TV6=true \
+            test/common/tv_update_test.dart test/common/profile_recovery_test.dart \
+            test/common/request_encoding_test.dart test/pages/home_tv_test.dart \
+            test/pages/toolbox_tv_test.dart
       - name: Build the Lite core and bundled rules
         run: |
           dart setup.dart android --arch arm --out core-only
@@ -68,8 +72,12 @@ jobs:
           test -s libclash/android/armeabi-v7a/libmeta.h
       - name: Assemble TV release
         run: |
+          channel=stable
+          if grep -Eq '^version: [0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+\+' pubspec.yaml; then
+            channel=pre
+          fi
           flutter build apk --release --no-pub --target-platform android-arm --split-per-abi \
-            --dart-define=APP_ENV=stable --dart-define=BETTBOX_TV6=true
+            --dart-define=APP_ENV="$channel" --dart-define=BETTBOX_TV6=true
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk tv6-input.apk
           bash .github/scripts/tv6/verify.sh tv6-input.apk
       - uses: actions/upload-artifact@v7
@@ -113,7 +121,7 @@ jobs:
           import json, os, pathlib, re
           apk = pathlib.Path(os.environ["APK"])
           package, build, version = re.match(
-              r"package: name='([^']+)' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+)'",
+              r"package: name='([^']+)' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+(?:-pre\.\d+)?)'",
               pathlib.Path("badging.txt").read_text(),
           ).groups()
           assert package == "io.github.asukayaka.mallowbox.tv"

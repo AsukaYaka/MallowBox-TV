@@ -82,7 +82,10 @@ class TvRelease {
     VerifyTvRelease verify,
   ) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 60000;
-    final release = await _trySources('$feed?t=$timestamp', (url) async {
+    // A cached mirror can still report the installed build. A preview can
+    // also legitimately be ahead of every signed stable feed.
+    var verified = false;
+    for (final url in urls('$feed?t=$timestamp')) {
       final token = CancelToken();
       final timer = Timer(const Duration(seconds: 10), token.cancel);
       try {
@@ -99,16 +102,17 @@ class TvRelease {
           bytes.addAll(chunk);
         }
         final result = await parse(utf8.decode(bytes), verify);
-        if (result.build < installedBuild) {
-          throw const FormatException('Outdated TV release source');
-        }
-        return result;
+        if (result.build > installedBuild) return result;
+        verified = true;
+      } catch (_) {
+        // Try the next source. Only verified metadata counts as a check.
       } finally {
         timer.cancel();
         token.cancel();
       }
-    });
-    return release.build > installedBuild ? release : null;
+    }
+    if (!verified) throw const FormatException('No valid TV release source');
+    return null;
   }
 
   Future<bool> matches(File file) async {

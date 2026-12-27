@@ -56,6 +56,7 @@ void main() {
       {'repository': 'appshubcc/Bettbox'},
       {'package': 'com.appshub.bettbox'},
       {'version': '../../file'},
+      {'version': '1.1.0-pre.1'},
       {'apk': 'arm64.apk'},
       {'build': 0},
       {'size': 300 * 1024 * 1024},
@@ -67,7 +68,10 @@ void main() {
 
   test('use mirrors before GitHub and only offer a newer Android build', () async {
     final urls = <Uri>[];
-    final dio = sources(['x' * 16385, '<html>', feed(), feed()], urls);
+    final dio = sources([
+      'x' * 16385, '<html>', feed(),
+      feed(), feed(), feed(),
+    ], urls);
     final release = await TvRelease.check(dio, 1, verify);
     expect(release?.tag, 'tv-v1.1.0');
     expect(urls.map((url) => url.host), [
@@ -81,6 +85,28 @@ void main() {
   test('a stale mirror cannot trigger a downgrade', () async {
     final dio = sources([feed(), feed(), feed({'build': 3})], []);
     expect(await TvRelease.check(dio, 3, verify), isNull);
+  });
+
+  test('a cached current build does not hide a newer release', () async {
+    final urls = <Uri>[];
+    final dio = sources([feed(), feed({'build': 3, 'version': '1.1.1'})], urls);
+    expect((await TvRelease.check(dio, 2, verify))?.build, 3);
+    expect(urls, hasLength(2));
+  });
+
+  test('a preview newer than stable has no update, even with a bad mirror', () async {
+    final urls = <Uri>[];
+    final dio = sources([feed(), '<html>', feed()], urls);
+    expect(await TvRelease.check(dio, 3, verify), isNull);
+    expect(urls, hasLength(3));
+  });
+
+  test('all sources failing verification is a failed check', () async {
+    final dio = sources([feed(), feed(), feed()], []);
+    await expectLater(
+      TvRelease.check(dio, 1, (_, _) async => false),
+      throwsFormatException,
+    );
   });
 
   test('reject corrupt cache and mirrors before committing an APK', () async {

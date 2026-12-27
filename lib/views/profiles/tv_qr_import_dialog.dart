@@ -42,18 +42,32 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
     super.dispose();
   }
 
+  Future<HttpServer> _bindServer() async {
+    try {
+      return await HttpServer.bind(InternetAddress.anyIPv4, 9870);
+    } on SocketException {
+      return HttpServer.bind(InternetAddress.anyIPv4, 0);
+    }
+  }
+
   Future<void> _startServer() async {
     try {
-      final ip = (await utils.getNetworkInfo()).ip;
+      final addresses = await utils.getLanAddresses();
       if (!mounted) return;
-
-      HttpServer? server;
-      try {
-        server = await HttpServer.bind(InternetAddress.anyIPv4, 9870);
-      } catch (_) {
-        server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+      final ip = addresses.where((address) {
+        final parsed = InternetAddress.tryParse(address);
+        return parsed != null &&
+            parsed.type == InternetAddressType.IPv4 &&
+            !parsed.isLoopback &&
+            !parsed.isLinkLocal &&
+            parsed.address != '0.0.0.0';
+      }).firstOrNull;
+      if (ip == null) {
+        setState(() => _isLoading = false);
+        return;
       }
 
+      final server = await _bindServer();
       if (!mounted) {
         unawaited(server.close(force: true));
         return;
@@ -65,7 +79,22 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
       _isLoading = false;
       setState(() {});
 
-      server.listen(_handleHttpRequest);
+      server.listen((request) async {
+        try {
+          await _handleHttpRequest(request);
+        } on IOException {
+          // The phone can disconnect while the dialog is closing.
+        }
+      }, onError: (Object error) {
+        if (mounted && !_isSuccess) {
+          unawaited(server.close(force: true));
+          setState(() {
+            _server = null;
+            _ip = null;
+            _port = null;
+          });
+        }
+      }, cancelOnError: true);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -75,7 +104,7 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
     }
   }
 
-  void _handleHttpRequest(HttpRequest request) async {
+  Future<void> _handleHttpRequest(HttpRequest request) async {
     final path = request.uri.path;
     request.response.headers.set('Referrer-Policy', 'no-referrer');
     request.response.headers.set('X-Frame-Options', 'DENY');
@@ -95,9 +124,9 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
       request.response.headers.add('Pragma', 'no-cache');
       request.response.headers.add('Expires', '0');
       final acceptLang =
-          request.headers
-              .value(HttpHeaders.acceptLanguageHeader)
-              ?.toLowerCase() ??
+          request.headers[HttpHeaders.acceptLanguageHeader]
+              ?.join(',')
+              .toLowerCase() ??
           '';
       final isZh = acceptLang.contains('zh');
       request.response.write(_getHtml(isZh: isZh));
@@ -110,7 +139,8 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
         request.headers.contentType?.mimeType == 'application/json') {
       try {
         var received = 0;
-        final body = await utf8.decodeStream(request.map((chunk) {
+        final chunks = request.timeout(const Duration(seconds: 30));
+        final body = await utf8.decodeStream(chunks.map((chunk) {
           received += chunk.length;
           if (received > 8 * 1024 * 1024) {
             throw const FormatException('Upload too large');
@@ -131,51 +161,50 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
           final name = rawName.isEmpty ? 'config.yaml' : rawName;
 
           if (content.trim().isEmpty) {
-            _respondJson(
+            return _respondJson(
               request,
               statusCode: 400,
               success: false,
               message: 'Content is empty',
             );
-            return;
           }
 
-          _respondJson(request, statusCode: 200, success: true, message: 'ok');
           _onReceivedProfileFile(name, content);
-          return;
+          return _accepted(request);
         }
 
         final url = (data['url'] as String? ?? '').trim();
         final uri = Uri.tryParse(url);
         if (!url.isHttpUrl || uri == null || uri.host.isEmpty) {
-          _respondJson(
+          return _respondJson(
             request,
             statusCode: 400,
             success: false,
             message: 'Invalid URL',
           );
-          return;
         }
 
         final name = (data['name'] as String?)?.trim() ?? '';
-        _respondJson(request, statusCode: 200, success: true, message: 'ok');
         _onReceivedProfileUrl(url, name.isEmpty ? null : name);
+        return _accepted(request);
       } catch (_) {
-        _respondJson(
+        return _respondJson(
           request,
           statusCode: 400,
           success: false,
           message: 'Invalid profile upload (maximum 8 MiB)',
         );
       }
-      return;
     }
 
     request.response.statusCode = HttpStatus.notFound;
     await request.response.close();
   }
 
-  void _respondJson(
+  Future<void> _accepted(HttpRequest request) =>
+      _respondJson(request, statusCode: 200, success: true, message: 'ok');
+
+  Future<void> _respondJson(
     HttpRequest request, {
     required int statusCode,
     required bool success,
@@ -197,14 +226,14 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
     });
 
     Future.delayed(const Duration(milliseconds: 1200), () {
-      if (mounted) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.of(context).pop();
-        globalState.appController.addProfileFormURL(url, label: name);
       }
+      return globalState.appController.addProfileFormURL(url, label: name);
     });
   }
 
-  void _onReceivedProfileFile(String name, String content) async {
+  void _onReceivedProfileFile(String name, String content) {
     if (!mounted) return;
     setState(() {
       _isSuccess = true;
@@ -212,12 +241,16 @@ class _TvQrImportDialogState extends State<TvQrImportDialog> {
     });
 
     Future.delayed(const Duration(milliseconds: 1200), () async {
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
       try {
         final profile = await Profile.normal(label: name)
             .saveFileWithString(content);
         await globalState.appController.addProfile(profile);
+        globalState.navigatorKey.currentState?.popUntil(
+          (route) => route.isFirst,
+        );
         globalState.appController.toProfiles();
       } catch (e) {
         unawaited(
