@@ -1,0 +1,53 @@
+name: MallowBox TV · Source regression tests
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Go core (Linux, Lite)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
+          go-version: '1.26'
+          cache-dependency-path: core/go.sum
+      - name: Run application core tests
+        working-directory: core
+        env:
+          CGO_ENABLED: '0'
+        run: go test -count=1 -tags=no_easytier,no_tailscale,no_zerotier,no_fake_tcp,no_naive,with_low_memory ./...
+
+  flutter:
+    name: Flutter and Rust editor (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Generate Dart sources
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run build_runner build
+      - name: Build the editor library for Flutter tests
+        working-directory: plugins/code_forge/rust
+        run: cargo build --release --locked
+      - name: Exercise the editor
+        working-directory: plugins/code_forge/rust
+        run: cargo test --release --locked
+      - name: Run the full Flutter suite with default platform settings
+        if: ${{ !cancelled() }}
+        run: flutter test --no-pub --reporter expanded --concurrency=2

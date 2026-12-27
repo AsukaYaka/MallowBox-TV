@@ -8,6 +8,7 @@ on:
       - '.github/scripts/tv6/smoke.sh'
       - '.github/scripts/tv6/subscription.py'
       - '.github/workflows/tv6-test.yml'
+      - '.github/workflows/tv6-regression.yml'
       - '.github/workflows/tv6-publish.yml'
       - '**.md'
 
@@ -63,8 +64,9 @@ jobs:
         run: |
           flutter test --no-pub --dart-define=BETTBOX_TV6=true \
             test/common/tv_update_test.dart test/common/profile_recovery_test.dart \
-            test/common/request_encoding_test.dart test/pages/home_tv_test.dart \
-            test/pages/toolbox_tv_test.dart
+            test/common/request_encoding_test.dart test/pages/home_tv_test.dart
+          # This suite toggles TV mode and also checks the non-TV baseline.
+          flutter test --no-pub test/pages/toolbox_tv_test.dart
       - name: Build the Lite core and bundled rules
         run: |
           dart setup.dart android --arch arm --out core-only

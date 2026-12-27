@@ -66,7 +66,8 @@ Java_com_appshub_bettbox_core_Core_releaseCodePages(JNIEnv *, jobject) {
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_com_appshub_bettbox_core_Core_startTun(JNIEnv *env, jobject, const jint fd, jobject cb) {
-    const auto interface = new_global(cb);
+    // Proxy-only mode has no TunHandler to own or release a global reference.
+    const auto interface = fd == 0 ? nullptr : new_global(cb);
     return startTUN(fd, interface) ? JNI_TRUE : JNI_FALSE;
 }
 

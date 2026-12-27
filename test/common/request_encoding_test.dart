@@ -94,4 +94,36 @@ void main() {
     expect(acceptEncodings, ['gzip']);
     expect(response.data, _content);
   });
+
+  test('subscription download preserves encoded bytes for the Go importer', () async {
+    duplicateEncoding = false;
+    final dir = await Directory.systemTemp.createTemp('profile-encoding-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/profile.download');
+    final result = await request.fetchProfileSource(url, file.path);
+    expect(result.remote, isTrue);
+    expect(result.headers?.value('content-encoding'), 'gzip');
+    expect(utf8.decode(gzip.decode(await file.readAsBytes())), _content);
+  });
+
+  if (AppIdentity.isTv6) {
+    test('oversized TV profile is rejected before writing to disk', () async {
+      final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => source.close(force: true));
+      source.listen((request) {
+        request.response
+          ..contentLength = 64 * 1024 * 1024 + 1
+          ..add([1]);
+        request.response.flush().ignore();
+      });
+      final dir = await Directory.systemTemp.createTemp('profile-size-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/profile.download');
+      await expectLater(
+        request.fetchProfileSource('http://127.0.0.1:${source.port}/', file.path),
+        throwsFormatException,
+      );
+      expect(await file.exists(), isFalse);
+    });
+  }
 }

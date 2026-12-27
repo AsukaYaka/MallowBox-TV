@@ -292,13 +292,58 @@ class Request {
         ...authHeaders,
         HttpHeaders.userAgentHeader: userAgent ?? globalState.ua,
       },
-      (requestHeaders) => dio.download(
-        requestUrl,
-        downloadPath,
-        options: Options(headers: requestHeaders),
-      ),
+      (requestHeaders) => AppIdentity.isTv6
+          ? _downloadTvProfile(dio, requestUrl, downloadPath, requestHeaders)
+          : dio.download(
+              requestUrl,
+              downloadPath,
+              options: Options(headers: requestHeaders),
+            ),
     );
     return (path: downloadPath, headers: response.headers, remote: true);
+  }
+
+  // Profile.update owns the staging file and removes it even on failure.
+  // Bound the wire bytes before the 32-bit core reads the file into memory.
+  Future<Response<ResponseBody>> _downloadTvProfile(
+    Dio dio,
+    String url,
+    String path,
+    Map<String, dynamic> headers,
+  ) async {
+    final cancel = CancelToken();
+    final deadline = Timer(const Duration(minutes: 3), cancel.cancel);
+    try {
+      final response = await dio.get<ResponseBody>(
+        url,
+        cancelToken: cancel,
+        options: Options(
+          headers: headers,
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+      final body = response.data!;
+      const tooLarge = FormatException('Profile download exceeds 64 MiB');
+      if (body.contentLength > _maxDecompressedBytes) throw tooLarge;
+      var received = 0;
+      final sink = File(path).openWrite();
+      try {
+        await sink.addStream(
+          body.stream.timeout(const Duration(seconds: 30)).map((chunk) {
+            received += chunk.length;
+            if (received > _maxDecompressedBytes) throw tooLarge;
+            return chunk;
+          }),
+        );
+      } finally {
+        await sink.close();
+      }
+      return response;
+    } finally {
+      deadline.cancel();
+      cancel.cancel();
+    }
   }
 
   Future<Response<dynamic>> _getResponseForUrl(
