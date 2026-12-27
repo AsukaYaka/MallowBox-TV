@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:isolate';
 
@@ -69,6 +70,7 @@ open "\$3"
       _dio,
       int.parse(globalState.packageInfo.buildNumber),
       app.verifyTvRelease,
+      arm64: Abi.current() == Abi.androidArm64,
     );
     if (release == null) return null;
     _tvReleases[release.tag] = release;
@@ -81,7 +83,8 @@ open "\$3"
   String assetName(String tagName) {
     if (AppIdentity.isTv6) {
       final version = tagName.replaceFirst(RegExp(r'^tv-v'), '');
-      return 'MallowBox-TV-$version-armeabi-v7a.apk';
+      final abi = Abi.current() == Abi.androidArm64 ? 'arm64-v8a' : 'armeabi-v7a';
+      return 'MallowBox-TV-$version-$abi.apk';
     }
     final version = tagName.startsWith('v') ? tagName.substring(1) : tagName;
     return 'Bettbox-$version-$_assetSuffix';

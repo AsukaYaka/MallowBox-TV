@@ -82,6 +82,33 @@ void main() {
     expect(await TvRelease.check(dio, 2, verify), isNull);
   });
 
+  test('ARM64 uses its signed asset and never upgrades to an ARMv7 APK', () async {
+    final arm64 = {
+      'apk': TvRelease.arm64Apk,
+      'size': 42,
+      'sha256': 'a' * 64,
+    };
+    final dual = feed({'arm64': arm64});
+    final release = await TvRelease.check(
+      sources([feed(), dual], []), 1, verify, arm64: true,
+    );
+    expect(release?.asset, 'download/tv-v1.1.0/MallowBox-TV-arm64-v8a.apk');
+    expect(release?.size, 42);
+    expect(release?.digest, 'a' * 64);
+    expect((await TvRelease.parse(dual, verify)).filename, TvRelease.apk);
+    expect(await TvRelease.check(
+      sources([feed(), feed(), feed()], []), 3, verify, arm64: true,
+    ), isNull);
+    await expectLater(
+      TvRelease.check(sources([feed(), feed(), feed()], []), 1, verify, arm64: true),
+      throwsFormatException,
+    );
+    await expectLater(
+      TvRelease.parse(feed({'arm64': {...arm64, 'apk': TvRelease.apk}}), verify, arm64: true),
+      throwsFormatException,
+    );
+  });
+
   test('a stale mirror cannot trigger a downgrade', () async {
     final dio = sources([feed(), feed(), feed({'build': 3})], []);
     expect(await TvRelease.check(dio, 3, verify), isNull);

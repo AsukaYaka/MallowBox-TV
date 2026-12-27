@@ -87,4 +87,9 @@ adb shell input keyevent KEYCODE_HOME
 adb shell input keyevent 82
 adb shell dumpsys window windows | grep -E 'mFocusedApp|mCurrentFocus' || true
 adb exec-out screencap -p > tv6-results/boot.png
+if [[ "$1" == --prepare-only ]]; then
+  # Leave the AVD running across steps on this disposable runner.
+  trap - EXIT
+  exit 0
+fi
 "$@"

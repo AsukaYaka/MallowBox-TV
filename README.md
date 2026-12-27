@@ -5,12 +5,12 @@
 <h1 align="center">MallowBox TV</h1>
 
 <p align="center">
-  为 Android 6.0 / 6.0.1 电视和机顶盒提供的 32 位 ARM 订阅客户端<br>
+  为 Android 6.0 / 6.0.1 电视和机顶盒提供的 ARM 订阅客户端<br>
   基于 <a href="https://github.com/appshubcc/Bettbox">Bettbox</a> 和 <a href="https://github.com/MetaCubeX/mihomo">Mihomo</a> 的非官方分支
 </p>
 
 <p align="center">
-  <a href="https://github.com/AsukaYaka/MallowBox-TV/releases/latest/download/MallowBox-TV-armeabi-v7a.apk"><strong>下载 ARMv7 APK</strong></a> ·
+  <a href="https://github.com/AsukaYaka/MallowBox-TV/releases"><strong>下载 TV 安装包（含预发布版）</strong></a> ·
   <a href="https://github.com/AsukaYaka/MallowBox-TV/releases/latest">版本与校验值</a> ·
   <a href="android/tv6/README.md">安装与排错</a> ·
   <a href="readme/README_en.md">English</a>
@@ -28,7 +28,13 @@
 
 ## 我的电视该装哪个包？
 
-**处理器是 ARMv8-A、安卓系统是 32 位 ARMv7-A 的电视，请安装 `MallowBox-TV-armeabi-v7a.apk`。** 选包以系统支持的 ABI 为准。这个版本面向 API 23 且支持 `armeabi-v7a` 的设备。
+从 `1.0.1-pre.3` 起，请按电视的 **Android 系统** 选包。旧版只提供 ARMv7 包。
+
+| 系统 | 安装包 |
+| --- | --- |
+| 不确定是 32 位还是 64 位 ARM | `MallowBox-TV-universal.apk`，含两种 ARM 架构 |
+| 64 位 ARM | `MallowBox-TV-arm64-v8a.apk` |
+| 32 位 ARM，包括搭载 ARMv8-A 芯片的 32 位系统 | `MallowBox-TV-armeabi-v7a.apk` |
 
 1. 在手机或电脑上下载 APK，用 U 盘或局域网传到电视，用文件管理器打开并按系统提示安装。
 2. 电视桌面显示 **MallowBox TV**。首次启动请阅读使用声明。
@@ -53,7 +59,7 @@
 
 | 项目 | [上游 Bettbox](https://github.com/appshubcc/Bettbox) | MallowBox TV |
 | --- | --- | --- |
-| 发布目标 | 桌面与移动端，上游 Android 版从 7.0 起 | Android 6.0 / 6.0.1 TV，单一 ARMv7 APK |
+| 发布目标 | 桌面与移动端，上游 Android 版从 7.0 起 | Android 6.0 / 6.0.1 TV，ARM 通用、ARM64 和 ARMv7 三种 APK |
 | 系统兼容 | 使用上游 Flutter 和 Android 依赖 | 为 API 23 回移 Flutter 嵌入层，适配系统服务，启用旧版 Android 所需的 v1 签名 |
 | 电视交互 | 支持电视模式及扫码导入 | 默认电视模式，扫码网页使用每次生成的临时地址，支持自定义配置名，成功提示隐藏订阅链接 |
 | 应用身份 | `com.appshub.bettbox`，上游版本与签名 | `io.github.asukayaka.mallowbox.tv`，独立签名，版本从 1.0.0 开始 |

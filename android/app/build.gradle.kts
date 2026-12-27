@@ -23,6 +23,8 @@ android {
     ndkVersion = "28.2.13676358"
 
     if (tv6) {
+        // Keep the two Flutter ABI splits and emit a combined APK in the same task.
+        splits.abi.isUniversalApk = true
         sourceSets.getByName("release").apply {
             manifest.srcFile("../tv6/AndroidManifest.xml")
             res.srcDir("../tv6/res")

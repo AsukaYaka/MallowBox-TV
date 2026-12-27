@@ -13,6 +13,7 @@ typedef VerifyTvRelease = Future<bool> Function(String payload, String signature
 class TvRelease {
   static const repository = 'AsukaYaka/MallowBox-TV';
   static const apk = 'MallowBox-TV-armeabi-v7a.apk';
+  static const arm64Apk = 'MallowBox-TV-arm64-v8a.apk';
   static const feed = 'latest/download/tv-update.json';
   static const _prefixes = [
     'https://gh-proxy.com/',
@@ -24,17 +25,22 @@ class TvRelease {
   final int build;
   final int size;
   final String digest;
+  final String filename;
 
-  const TvRelease._(this.version, this.build, this.size, this.digest);
+  const TvRelease._(this.version, this.build, this.size, this.digest, this.filename);
 
   String get tag => 'tv-v$version';
-  String get asset => 'download/$tag/$apk';
+  String get asset => 'download/$tag/$filename';
 
   static Iterable<String> urls(String path) => _prefixes.map(
     (prefix) => '${prefix}https://github.com/$repository/releases/$path',
   );
 
-  static Future<TvRelease> parse(String text, VerifyTvRelease verify) async {
+  static Future<TvRelease> parse(
+    String text,
+    VerifyTvRelease verify, {
+    bool arm64 = false,
+  }) async {
     final envelope = jsonDecode(text) as Map<String, dynamic>;
     final payload = envelope['payload'] as String;
     final signature = envelope['signature'] as String;
@@ -44,8 +50,17 @@ class TvRelease {
     final data = jsonDecode(payload) as Map<String, dynamic>;
     final version = data['version'] as String;
     final build = data['build'] as int;
-    final size = data['size'] as int;
-    final digest = data['sha256'] as String;
+    // The top-level fields stay compatible with ARMv7-only installations.
+    final useArm64 = arm64 && data.containsKey('arm64');
+    final asset = useArm64
+        ? data['arm64'] as Map<String, dynamic>?
+        : data;
+    final filename = useArm64 ? arm64Apk : apk;
+    if (asset == null || asset['apk'] != filename) {
+      throw const FormatException('Missing TV APK for this architecture');
+    }
+    final size = asset['size'] as int;
+    final digest = asset['sha256'] as String;
     if (data['repository'] != repository ||
         data['package'] != AppIdentity.tvPackageId ||
         data['apk'] != apk ||
@@ -57,7 +72,7 @@ class TvRelease {
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest)) {
       throw const FormatException('Invalid TV release');
     }
-    return TvRelease._(version, build, size, digest);
+    return TvRelease._(version, build, size, digest, filename);
   }
 
   static Future<T> _trySources<T>(
@@ -79,8 +94,9 @@ class TvRelease {
   static Future<TvRelease?> check(
     Dio dio,
     int installedBuild,
-    VerifyTvRelease verify,
-  ) async {
+    VerifyTvRelease verify, {
+    bool arm64 = false,
+  }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 60000;
     // A cached mirror can still report the installed build. A preview can
     // also legitimately be ahead of every signed stable feed.
@@ -101,8 +117,11 @@ class TvRelease {
           }
           bytes.addAll(chunk);
         }
-        final result = await parse(utf8.decode(bytes), verify);
-        if (result.build > installedBuild) return result;
+        final result = await parse(utf8.decode(bytes), verify, arm64: arm64);
+        if (result.build > installedBuild) {
+          if (arm64 && result.filename != arm64Apk) continue;
+          return result;
+        }
         verified = true;
       } catch (_) {
         // Try the next source. Only verified metadata counts as a check.

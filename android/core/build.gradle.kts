@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         minSdk = if (tv6) 23 else 24
-        if (tv6) ndk.abiFilters.add("armeabi-v7a")
+        if (tv6) ndk.abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
     }
 
     buildTypes {

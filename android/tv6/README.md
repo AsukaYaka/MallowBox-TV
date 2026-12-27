@@ -6,9 +6,9 @@
 
 ## 选包与安装
 
-目标系统为 Android 6.0 / 6.0.1（API 23），支持 32 位 ARM 的 `armeabi-v7a`。ARMv8-A 芯片运行 32 位 Android 时也使用这个包。已连接 ADB 的用户可用 `adb shell getprop ro.product.cpu.abilist` 查看系统 ABI。
+目标系统为 Android 6.0 / 6.0.1（API 23）。从 `1.0.1-pre.3` 起，发布页同时提供 `armeabi-v7a`、`arm64-v8a` 和通用 APK。ARMv8-A 芯片运行 32 位 Android 时使用 `armeabi-v7a`，不确定系统 ABI 时使用通用包。已连接 ADB 的用户可用 `adb shell getprop ro.product.cpu.abilist` 查看系统 ABI。
 
-从正式版页面下载 **MallowBox-TV-armeabi-v7a.apk**。用文件管理器在电视上打开，若受系统限制，请在电视安全设置里核对安装权限。安装完成后可恢复原来的安全设置。
+从[发布页](https://github.com/AsukaYaka/MallowBox-TV/releases)下载对应 ABI 的 APK。用文件管理器在电视上打开，若受系统限制，请在电视安全设置里核对安装权限。安装完成后可恢复原来的安全设置。
 
 | 电视上的应用 | 应用包名 | 迁移方式 |
 | --- | --- | --- |
@@ -34,13 +34,13 @@
 | 点击开关后没有 VPN 授权 | 先关闭其他 VPN，检查系统是否保留了 Android VPN 授权组件。部分厂商固件会移除或限制它。 |
 | 无法检查更新 | 核对时间和网络，稍后在 **更多 → 检查更新** 重试。也可从正式版页面下载 APK 并查看 `sha256sums.txt`。签名或校验不匹配时请停止安装。 |
 
-**更多 → 应用程序 → 自动更新** 提供自动检查和自动下载开关。更新清单按 `versionCode` 判断新旧。发现新版时，首页会显示更新标记。安装前会提示停止运行中的服务，安装需要系统确认。
+**更多 → 应用程序 → 自动更新** 提供自动检查和自动下载开关。更新清单按 `versionCode` 判断新旧。应用按当前进程的 ARM 架构下载对应分包，通用包也按此规则更新。发现新版时，首页会显示更新标记。安装前会提示停止运行中的服务，安装需要系统确认。
 
 ## 维护与发布
 
 1. 只在 `android6-tv` 分支维护电视版。发布新版本时递增 `pubspec.yaml` 中的版本名与构建号。例如 `1.0.0+1` → `1.0.1-pre.1+2` → `1.0.1+3`。每个预发布版也占一个构建号。
 2. 推送应用修改后，[构建工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/android6-tv.yml) 在 GitHub Actions 上运行更新单元测试、构建、验证 ABI 与版本、签名，并在 Android TV API 23 ARMv7 模拟器上测试。文档修改不会触发构建。签名使用 [MallowBox TV 独立证书](../../SIGNING-POLICY.md)。
-3. 在 [发布工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-publish.yml) 输入通过测试的构建运行 ID。工作流检查来源、证书指纹和签名清单，将测试过的 APK、`tv-update.json` 和 `sha256sums.txt` 一起发布到对应提交的 `tv-v版本号` 标签。
+3. 在 [发布工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-publish.yml) 输入通过测试的构建运行 ID。工作流检查来源、证书指纹和签名清单，将三个已签名的 APK、`tv-update.json` 和 `sha256sums.txt` 一起发布到对应提交的 `tv-v版本号` 标签。
 4. [复测工作流](https://github.com/AsukaYaka/MallowBox-TV/actions/workflows/tv6-test.yml) 使用已有签名包。选择 `tv` 和 `subscription` 可重测含示例 Token 的订阅导入与 VPN。正式版上线后选择 `tv` 和 `update` 可通过电视界面验证线上更新清单。两种测试都无需私人订阅。
 
 版本名以 `-pre.数字` 结尾时，构建会显示预览标记，发布工作流自动选择 GitHub Pre-release，保留原有正式版下载入口。预发布版需手动安装，应用内只提示构建号更高的正式版。预发布版与正式版共用包名和证书，安装前请备份配置，降级可能需要卸载。

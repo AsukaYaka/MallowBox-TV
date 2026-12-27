@@ -12,16 +12,23 @@ on:
       - '.github/workflows/tv6-publish.yml'
       - '**.md'
 
+concurrency:
+  group: mallowbox-tv-android6-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 env:
-  APK: MallowBox-TV-armeabi-v7a.apk
+  NDK: 28.2.13676358
+  APK_V7: MallowBox-TV-armeabi-v7a.apk
+  APK_V8: MallowBox-TV-arm64-v8a.apk
+  APK_UNIVERSAL: MallowBox-TV-universal.apk
   BUILD_TOOLS: 36.0.0
 
 jobs:
   build:
-    name: Build ARMv7 release
+    name: Build Android release APKs
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -43,12 +50,36 @@ jobs:
           go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
           go-version: '1.26'
           cache-dependency-path: core/go.sum
-      - name: Install Android and Rust targets
+      - name: Identify Android and Rust toolchains
+        id: tools
         run: |
-          rustup target add armv7-linux-androideabi
-          ndk=28.2.13676358
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" 'cmake;3.22.1' 'platforms;android-36' "build-tools;$BUILD_TOOLS"
-          echo "ANDROID_NDK=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          echo "go=$(go env GOVERSION)" >> "$GITHUB_OUTPUT"
+          echo "sdk=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+          echo "rust=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: Cache Android toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.tools.outputs.sdk }}/ndk/${{ env.NDK }}
+            ${{ steps.tools.outputs.sdk }}/cmake/3.22.1
+          key: tv6-${{ runner.os }}-${{ runner.arch }}-ndk-${{ env.NDK }}-cmake-3.22.1
+      - name: Cache Cargo downloads and Android build dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/code_forge/build/*/release
+            build/code_forge/build/release
+          key: tv6-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.rust }}-${{ env.NDK }}-${{ hashFiles('plugins/code_forge/rust/Cargo.*', 'plugins/code_forge/cargokit/**') }}
+      - name: Install missing Android and Rust targets
+        run: |
+          rustup target add armv7-linux-androideabi aarch64-linux-android
+          if [[ ! -x "$ANDROID_HOME/ndk/$NDK/ndk-build" || ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ||
+                ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" 'cmake;3.22.1' 'platforms;android-36' "build-tools;$BUILD_TOOLS"
+          fi
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -67,31 +98,46 @@ jobs:
             test/common/request_encoding_test.dart test/pages/home_tv_test.dart
           # This suite toggles TV mode and also checks the non-TV baseline.
           flutter test --no-pub test/pages/toolbox_tv_test.dart test/widgets/chip_test.dart
+      - name: Cache the two Android Lite cores
+        uses: actions/cache@v4
+        with:
+          path: |
+            libclash/android
+            libclash/.tags
+          key: tv6-lite-${{ steps.tools.outputs.go }}-${{ env.NDK }}-${{ hashFiles('core/**', 'setup.dart', '.github/workflows/android6-tv.yml') }}
       - name: Build the Lite core and bundled rules
         run: |
-          dart setup.dart android --arch arm --out core-only
+          dart setup.dart android --arch arm --out core-only --ensure
+          dart setup.dart android --arch arm64 --out core-only --ensure
           test -s libclash/android/armeabi-v7a/libmeta.so
           test -s libclash/android/armeabi-v7a/libmeta.h
+          test -s libclash/android/arm64-v8a/libmeta.so
+          test -s libclash/android/arm64-v8a/libmeta.h
       - name: Assemble TV release
         run: |
           channel=stable
           if grep -Eq '^version: [0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+\+' pubspec.yaml; then
             channel=pre
           fi
-          flutter build apk --release --no-pub --target-platform android-arm --split-per-abi \
+          flutter build apk --release --no-pub --target-platform android-arm,android-arm64 --split-per-abi \
             --dart-define=APP_ENV="$channel" --dart-define=BETTBOX_TV6=true
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk tv6-input.apk
-          bash .github/scripts/tv6/verify.sh tv6-input.apk
+          mkdir -p tv6-input
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "tv6-input/$APK_V7"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "tv6-input/$APK_V8"
+          cp build/app/outputs/flutter-apk/app-release.apk "tv6-input/$APK_UNIVERSAL"
+          bash .github/scripts/tv6/verify.sh "tv6-input/$APK_V7" armeabi-v7a
+          bash .github/scripts/tv6/verify.sh "tv6-input/$APK_V8" arm64-v8a
+          bash .github/scripts/tv6/verify.sh "tv6-input/$APK_UNIVERSAL" universal
       - uses: actions/upload-artifact@v7
         with:
           name: tv6-signing-input
-          path: tv6-input.apk
+          path: tv6-input
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
   sign:
-    name: Sign APK for Android 6
+    name: Sign TV APKs
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -99,7 +145,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: tv6-signing-input
-      - name: Sign APK and update metadata in an isolated job
+          path: tv6-input
+      - name: Sign APKs and update metadata in an isolated job
         env:
           STORE: ${{ secrets.MALLOWBOX_TV_KEYSTORE }}
           STORE_PASSWORD: ${{ secrets.MALLOWBOX_TV_STORE_PASSWORD }}
@@ -111,25 +158,35 @@ jobs:
           trap 'rm -f "$key"' EXIT
           test -n "$STORE" && test -n "$STORE_PASSWORD" || { echo "Configure MALLOWBOX_TV_KEYSTORE and MALLOWBOX_TV_STORE_PASSWORD"; exit 1; }
           printf '%s' "$STORE" | base64 --decode > "$key"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias mallowbox-tv --ks-pass env:STORE_PASSWORD \
-            --v1-signing-enabled true --v2-signing-enabled true --out "$APK" tv6-input.apk
-          "$tools/apksigner" verify --min-sdk-version 23 --verbose --print-certs "$APK" | tee verify.log
-          grep -q 'Verified using v1 scheme .*: true' verify.log
-          "$tools/zipalign" -c 4 "$APK"
-          grep -q 'Verified using v2 scheme .*: true' verify.log
-          sha256sum "$APK" | tee sha256sums.txt >> "$GITHUB_STEP_SUMMARY"
-          "$tools/aapt" dump badging "$APK" > badging.txt
+          mkdir -p signed
+          for apk in "$APK_V7" "$APK_V8" "$APK_UNIVERSAL"; do
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias mallowbox-tv --ks-pass env:STORE_PASSWORD \
+              --v1-signing-enabled true --v2-signing-enabled true --out "signed/$apk" "tv6-input/$apk"
+            "$tools/apksigner" verify --min-sdk-version 23 --verbose --print-certs "signed/$apk" | tee "verify-$apk.log"
+            grep -q 'Verified using v1 scheme .*: true' "verify-$apk.log"
+            "$tools/zipalign" -c 4 "signed/$apk"
+            grep -q 'Verified using v2 scheme .*: true' "verify-$apk.log"
+          done
+          (cd signed && sha256sum *.apk) | tee sha256sums.txt >> "$GITHUB_STEP_SUMMARY"
+          "$tools/aapt" dump badging "signed/$APK_V7" > badging.txt
           python3 - <<'PYTHON'
           import json, os, pathlib, re
-          apk = pathlib.Path(os.environ["APK"])
+          apk = pathlib.Path("signed") / os.environ["APK_V7"]
           package, build, version = re.match(
               r"package: name='([^']+)' versionCode='(\d+)' versionName='(\d+\.\d+\.\d+(?:-pre\.\d+)?)'",
               pathlib.Path("badging.txt").read_text(),
           ).groups()
           assert package == "io.github.asukayaka.mallowbox.tv"
+          sums = {
+              line.split()[1]: line.split()[0]
+              for line in pathlib.Path("sha256sums.txt").read_text().splitlines()
+              if len(line.split()) == 2
+          }
           payload = dict(repository=os.environ["GITHUB_REPOSITORY"], package=package,
                          version=version, build=int(build), apk=apk.name, size=apk.stat().st_size,
-                         sha256=pathlib.Path("sha256sums.txt").read_text().split()[0])
+                         sha256=sums[apk.name])
+          arm64 = pathlib.Path("signed") / os.environ["APK_V8"]
+          payload["arm64"] = dict(apk=arm64.name, size=arm64.stat().st_size, sha256=sums[arm64.name])
           pathlib.Path("payload.json").write_text(json.dumps(payload, separators=(",", ":")))
           PYTHON
           openssl pkcs12 -in "$key" -passin env:STORE_PASSWORD -nodes -nocerts |
@@ -150,26 +207,66 @@ jobs:
           retention-days: 90
       - uses: actions/upload-artifact@v7
         with:
-          path: ${{ env.APK }}
+          name: ${{ env.APK_V7 }}
+          path: signed/${{ env.APK_V7 }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK_V8 }}
+          path: signed/${{ env.APK_V8 }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK_UNIVERSAL }}
+          path: signed/${{ env.APK_UNIVERSAL }}
           archive: false
           if-no-files-found: error
           retention-days: 90
 
   tv:
     name: Android TV 6.0 ARMv7
-    needs: sign
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Boot Android TV while the APKs build
+        run: bash .github/scripts/tv6/emulator.sh --prepare-only
+      - name: Wait for signing in this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..240}; do
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | [.name, .conclusion] | @tsv')
+            if grep -qE '^Sign TV APKs[[:space:]]+success$' <<< "$jobs"; then exit 0; fi
+            if grep -qE '[[:space:]](failure|cancelled|skipped|timed_out)$' <<< "$jobs"; then
+              echo "$jobs"
+              exit 1
+            fi
+            sleep 15
+          done
+          exit 1
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ env.APK }}
+          name: ${{ env.APK_V7 }}
           skip-decompress: true
       - name: Test the signed APK on API 23
-        run: bash .github/scripts/tv6/emulator.sh bash .github/scripts/tv6/smoke.sh
+        env:
+          APK: ${{ env.APK_V7 }}
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell input keyevent KEYCODE_WAKEUP
+          bash .github/scripts/tv6/smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
