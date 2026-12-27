@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
+import 'package:bett_box/common/print.dart';
+import 'package:bett_box/common/system.dart';
 import 'package:bett_box/state.dart';
 
 class BettboxHttpOverrides extends HttpOverrides {
@@ -43,7 +45,7 @@ class BettboxHttpOverrides extends HttpOverrides {
   }
 
   static HttpClient createTrustedClient() =>
-      HttpClient(_securityContext());
+      HttpClient(context: _securityContext());
 
   static bool _isLoopback(String host) {
     if (host.isEmpty || host.toLowerCase() == 'localhost') return true;
